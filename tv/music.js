@@ -281,8 +281,11 @@
   ];
   const TRACK_MIN = 125, TRACK_MAX = 235;
   const formBars = (f) => f.reduce((a, x) => a + x[1], 0);
-  function pickPlan(bpm, u, meter) {
+  // target (seconds, optional): the Play your data page's length setting. When it is given, the form
+  // whose length at this tempo is nearest to it is used; the stream never passes one.
+  function pickPlan(bpm, u, meter, target) {
     const bar = (meter ? meter.beats : 4) * 60 / bpm;
+    if (target > 0) return FORMS.reduce((a, f) => (Math.abs(formBars(f) * bar - target) < Math.abs(formBars(a) * bar - target) ? f : a));
     let fit = FORMS.filter((f) => { const s = formBars(f) * bar; return s >= TRACK_MIN && s <= TRACK_MAX; });
     if (!fit.length) fit = [FORMS.reduce((a, f) => (Math.abs(formBars(f) * bar - 180) < Math.abs(formBars(a) * bar - 180) ? f : a))];
     return fit[Math.floor(u * fit.length)];
@@ -543,13 +546,14 @@
       this.dur16 = 60 / p.bpm / M.beat;
       this.barSec = M.beats * 60 / p.bpm;
       const q = 60 / p.bpm / 4;
-      const plan = pickPlan(p.bpm, r(), M);
+      const plan = pickPlan(p.bpm, r(), M, p.lengthSec);
+      // p.avoid (optional): the loops to steer clear of, for a page replaying one song out of its run.
       // The chords: composed for this song (tv/harmony.js). The song city's sky leans the colour (rain: darker
       // borrowed chords, clear: lydian), its wind the harmonic rhythm, the style the vocabulary. Never the
       // same pair of loops as the last song.
       const F = p.feel || {};
       const harm = H.songFor({ mood: p.mood, style: p.style, meter: M.id, key: p.key, plan, r, sky: p.rain ? 0 : F.sky, breeze: F.breeze, rain: !!p.rain,
-        avoid: this.sec && this.sec.harm ? this.sec.harm.sigs : [] });
+        avoid: p.avoid || (this.sec && this.sec.harm ? this.sec.harm.sigs : []) });
       let start = 0;
       const parts = plan.map(([name, bars], i) => {
         const hp = harm.parts[i], tl = [];

@@ -42,7 +42,7 @@ footer{padding:30px 0 50px;color:var(--muted);font-size:13px;border-top:1px soli
   <header>
     <img src="brand/logo/logo-64.png" alt="">
     <div class="name">SLOW TELEMETRY</div>
-    <nav><a href="./">Play your data</a><a href="how-it-works.html">How it works</a><a href="https://www.youtube.com/@slowtelemetry" rel="noopener">Watch the stream</a></nav>
+    <nav><a href="./">Play your data</a><a href="how-it-works.html">How it works</a><a href="https://www.youtube.com/@slowtelemetry" target="_blank" rel="noopener noreferrer">Watch the stream</a></nav>
   </header>
 
   <main>
@@ -56,6 +56,8 @@ footer{padding:30px 0 50px;color:var(--muted);font-size:13px;border-top:1px soli
         <li><b>Your file stays in your browser.</b> The page reads your CSV inside your browser tab and composes the music there. Nothing is uploaded, and there is no server that could receive it.</li>
         <li><b>Nothing is kept.</b> Your data is gone when you close or reload the tab. The page uses no accounts, cookies, local storage or analytics.</li>
         <li><b>Nothing can be sent.</b> The page's security policy lets it load only its own files and blocks every outgoing connection, so it can't send your data anywhere. Fonts are served from this site, not from a third party.</li>
+        <li><b>Saving a track.</b> If you save a track, your browser makes the WAV file and puts it straight in your downloads. It holds only the sound, not your data.</li>
+        <li><b>Share links.</b> If you copy a link to a track, the link itself holds that track's music settings, a rough outline of your line (96 points) and where its standout rows fall. It doesn't hold your file, your column names or any of your values. That part of the link comes after a # sign, which browsers never send to a website, so this site's host doesn't receive it. Anyone you give the link to can see that outline.</li>
         <li><b>Personal information is left out.</b> Columns that look like personal information, such as emails, phone numbers, names or addresses, are hidden and left out of the music. That check is a best guess, so please remove data about people before you load a file.</li>
         <li><b>The site's host.</b> This site is hosted on GitHub Pages. Like any web host, GitHub may log visitors' IP addresses for security. See GitHub's own privacy statement for details.</li>
       </ul>

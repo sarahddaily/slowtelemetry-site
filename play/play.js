@@ -25,13 +25,29 @@
   // The parts of the music a column can play. Each reads one summary of its column.
   const CONTROLS = [
     { id: 'tempo', label: 'TEMPO', types: NUMERIC, does: (s, p) => `How much it jumps row to row (${pc(s.jump)}) sets the tempo: <em>${p.bpm} BPM</em> in ${p.styleName.toLowerCase()}'s ${p.bpmRange[0]}–${p.bpmRange[1]}.` },
-    { id: 'mood', label: 'MOOD', types: NUMERIC, does: (s, p) => `It ${s.trend > 0.1 ? 'rises' : s.trend < -0.1 ? 'falls' : 'holds level'} overall (${s.trend > 0 ? '+' : ''}${Math.round(s.trend * 100)}%), so the track is <em>${p.mood === 'dark' ? 'minor' : 'major'}</em>.${p.mood === 'dark' ? '' : ' A falling line turns it minor.'}` },
+    { id: 'mood', label: 'MOOD', types: NUMERIC, does: (s, p) => pick.mood !== 'data' ? `The mood is set to <em>${MOODS[pick.mood].label.toLowerCase()}</em> in step 4, so this column doesn't change it. Choose “follow my data” there to hand it back.` : `It ${s.trend > 0.1 ? 'rises' : s.trend < -0.1 ? 'falls' : 'holds level'} overall (${s.trend > 0 ? '+' : ''}${Math.round(s.trend * 100)}%), so the track is <em>${p.mood === 'dark' ? 'minor' : 'major'}</em>.${p.mood === 'dark' ? '' : ' A falling line turns it minor.'}` },
     { id: 'key', label: 'KEY', types: ['category', 'number', 'boolean', 'date', 'text', 'id'], keyed: true, does: (s, p) => `Its most common value${cols[map.key] && cols[map.key].flagged ? '' : `, “${esc(trim(p.keyFrom, 28))}”,`} picks the key on the circle of fifths: <em>${p.keyName}</em>.` },
     { id: 'tone', label: 'TONE', types: NUMERIC, does: (s, p) => `Where it ends up (${pc(s.end)} of its range) opens or closes the tone: <em>${p.toneHz.toLocaleString()} Hz</em>.` },
     { id: 'melody', label: 'MELODY', types: NUMERIC, does: (s, p) => `How spread out it is (${pc(s.spread)}) sets how busy the melody gets: <em>${pc(p.density)}</em>.` },
     { id: 'pad', label: 'PADS', types: NUMERIC, does: (s, p) => `Where its middle sits (${pc(s.level)}) swells the pads: <em>filter ${p.padHz} Hz</em>.` },
     { id: 'bells', label: 'BELLS', types: NUMERIC, does: (s, p) => `${p.bellCount ? `<em>${p.bellCount} row${p.bellCount === 1 ? '' : 's'}</em> stand out from the rest and ring a bell as the line passes.` : 'No rows stand out enough to ring a bell. That makes for a quieter track.'}` },
   ];
+  // The mood and length pickers in step 4. "Follow my data" and "mixed" leave the music as the columns
+  // and the stream's own forms decide. A picked mood sets the colour of the chords (major or minor,
+  // how grey or clear they lean, how long they hold) and leans the tone; tempo and key still come from the data.
+  const MOODS = {
+    data: { label: 'Follow my data' },
+    night: { label: 'Late night', mood: 'dark', sky: 0.3, breeze: 0.15, tone: 0.8 },
+    rain: { label: 'Rain on glass', mood: 'dark', rain: true, sky: 0, breeze: 0.3, tone: 0.85 },
+    warm: { label: 'Warm morning', mood: 'bright', sky: 1, breeze: 0.5, tone: 1.1, swing: 1.15 },
+  };
+  const LENGTHS = {
+    mixed: { label: 'Mixed, 2 to 4 minutes' },
+    short: { label: 'Short, about 2 minutes', sec: 120 },
+    medium: { label: 'Medium, about 3 minutes', sec: 180 },
+    long: { label: 'Long, about 5 minutes', sec: 300 },
+  };
+  const pick = { mood: 'data', length: 'mixed' };
   const pc = (x) => Math.round(x * 100) + '%';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const trim = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
@@ -51,7 +67,9 @@
 
   function loadText(text, name) {
     stop();
-    nextSection = 0;
+    if (shared) leaveShared();
+    nextSection = 0; lastShare = null; $('#share').disabled = true; $('#shareUrl').hidden = true; $('#shareNote').textContent = '';
+    recs = []; $('#saveNote').textContent = ''; saveButton();
     let t;
     try { t = D.parseCSV(text); } catch (e) { return status('That doesn\'t look like a CSV file.', true); }
     if (!t.headers.length || t.rows.length < 2) return status('We need a header and at least two rows of data.', true);
@@ -163,7 +181,7 @@
     M.STYLE_ORDER.forEach((s) => option(ss, s, M.STYLES[s].name.toLowerCase(), map.style));
     ss.onchange = () => { map.style = ss.value; renderScore(); };
     cell('').appendChild(ss);
-    cell('does', map.style === 'auto' ? `Seven lofi styles take turns, one per track, in an order set by your file. ${track ? 'This track' : 'First up'}: <em>${p.styleName.toLowerCase()}</em>.` : `Every track plays as <em>${p.styleName.toLowerCase()}</em>.`);
+    cell('does', map.style === 'auto' && MOODS[pick.mood].rain ? `With the mood set to rain on glass, every track plays as <em>rainy day</em>: lofi piano with rain behind it.` : map.style === 'auto' ? `Seven lofi styles take turns, one per track, in an order set by your file. ${track ? 'This track' : 'First up'}: <em>${p.styleName.toLowerCase()}</em>.` : `Every track plays as <em>${p.styleName.toLowerCase()}</em>.`);
 
     // Time order
     cell('ctl', 'TIMELINE');
@@ -218,7 +236,10 @@
   }
 
   function params(section, base) {
-    const style = map.style === 'auto' ? styleFor(section) : map.style;
+    if (shared) return sharedParams();
+    const md = MOODS[pick.mood];
+    // Rain on glass plays as the stream's rainy day: lofi piano with the rain bed, unless a style is chosen.
+    const style = map.style === 'auto' ? (md.rain ? 'piano' : styleFor(section)) : map.style;
     const S = M.STYLES[style];
     const get = (id) => { const c = col(map[id]); return c && c.st; };
     const tempo = get('tempo'), mood = get('mood'), tone = get('tone'), mel = get('melody'), pad = get('pad');
@@ -227,45 +248,59 @@
     const key = keyFrom ? FIFTHS[D.hash(keyFrom) % 12] : FIFTHS[fileHash % 12];
     const blank = blankShare();
     const bc = col(map.bells);
+    const toneHz = Math.round(clamp((1400 + 3000 * (tone ? tone.end : 0.55)) * (md.tone || 1), 1100, 4800));
     return {
       bpm, key, keyName: KEY_NAMES[key], keyFrom,
-      mood: mood ? (mood.trend < -0.1 ? 'dark' : 'bright') : (section % 3 === 2 ? 'dark' : 'bright'),
+      mood: md.mood || (mood ? (mood.trend < -0.1 ? 'dark' : 'bright') : (section % 3 === 2 ? 'dark' : 'bright')),
+      moodName: md.mood ? md.label.toLowerCase() : 'from your data',
+      feel: md.mood ? { sky: md.sky, breeze: md.breeze } : undefined, swingScale: md.swing || 1,
+      lengthSec: LENGTHS[pick.length].sec,
       drums: style !== 'ambient', drumReason: style === 'ambient' ? 'ambient, no drums' : 'drums on',
-      toneHz: Math.round(1400 + 3000 * (tone ? tone.end : 0.55)),
+      toneHz,
       air: clamp(0.12 + blank * 4, 0, 1), blank,
       density: clamp(0.25 + 0.5 * (mel ? mel.spread : 0.4), 0.25, 0.75),
       padHz: Math.round(450 + 700 * (pad ? pad.level : 0.5)),
-      seed: (fileHash + (base || 0) * 7919) >>> 0, style, styleName: S.name, rain: false, bpmRange: S.bpm,
+      seed: (fileHash + (base || 0) * 7919) >>> 0, style, styleName: md.rain ? 'RAINY DAY' : S.name, rain: !!md.rain, bpmRange: S.bpm,
       bellCount: bc ? bc.out.length : 0,
     };
   }
 
   // ---------- playback ----------
-  let engine = null, track = null, playing = false, lastRow = -1, lastBell = 0, nextSection = 0, base = 0;
+  let engine = null, track = null, playing = false, lastFrac = -1, lastBell = 0, nextSection = 0, base = 0;
+  let prevSigs = [], lastShare = null;
   const notes = [], rings = [];
   const nowSection = () => (track ? base + track.index : nextSection);
 
   function play() {
-    if (!table) return;
+    if (!table && !shared) return;
     stop();
-    base = nextSection;
+    base = shared ? 0 : nextSection;
+    prevSigs = [];
     const me = engine = new M.Engine((sec) => params(base + sec, base));
     const mine = (fn) => (d) => { if (engine === me) fn(d); };
     engine.level = $('#vol').value / 100 * 0.9;
     engine.on('track', mine((s) => {
-      if (s.index > 0 && !$('#loop').checked) { stop(); return; }
-      track = s; lastRow = -1;
+      if (s.index > 0 && (shared || !$('#loop').checked)) { stop(); return; }
+      track = s; lastFrac = -1;
+      // What a share link needs to play this same track again: its settings, its seed as the engine used it,
+      // and the chord loops it was steered away from (the previous track's).
+      lastShare = { p: me.params, idx: s.index, avoid: (me.params && me.params.avoid) || prevSigs, mk: shared ? shared.mk : pick.mood };
+      prevSigs = (s.harm && s.harm.sigs) || [];
+      $('#share').disabled = false;
+      $('#saveNote').textContent = ''; saveButton();
       const mode = s.mood === 'dark' ? 'minor' : 'major';
       $('#npTitle').textContent = s.title;
       $('#npMeta').textContent = `Track ${base + s.index + 1} · ${s.styleName.toLowerCase()} · ${s.keyName} ${mode} · ${s.bpm} BPM`;
       const dl = $('#npDl'); dl.textContent = '';
       const add = (a, b) => { const t = document.createElement('dt'); t.textContent = a; const d = document.createElement('dd'); d.textContent = b; dl.append(t, d); };
+      if (me.params && me.params.moodName) add('mood', me.params.moodName);
       add('form', s.form);
       add('chords', s.progName);
       add('length', `${Math.floor(s.seconds / 60)}:${String(Math.round(s.seconds % 60)).padStart(2, '0')}`);
       add('part', 'intro');
-      card = { t: performance.now(), title: s.title, sub: `TRACK ${String(base + s.index + 1).padStart(2, '0')} · ${s.styleName}`, meta: `${s.keyName} ${mode} · ${s.bpm} BPM` };
-      renderScore();
+      card = { t: performance.now(), title: s.title, sub: shared ? `SHARED TRACK · ${s.styleName}` : `TRACK ${String(base + s.index + 1).padStart(2, '0')} · ${s.styleName}`, meta: `${s.keyName} ${mode} · ${s.bpm} BPM` };
+      if (shared) $('#npMeta').textContent = `Shared track · ${s.styleName.toLowerCase()} · ${s.keyName} ${mode} · ${s.bpm} BPM`;
+      if (table) renderScore();
     }));
     engine.on('part', mine((pt) => {
       const dd = $('#npDl').lastElementChild;
@@ -275,6 +310,7 @@
     engine.on('note', mine((n) => { notes.push({ t: performance.now(), x: playFrac(), midi: n.midi, hook: !!n.hook }); if (notes.length > 80) notes.shift(); }));
     playing = true;
     engine.start();
+    recorder(me);
     $('#set').classList.add('on');
     $('#play').disabled = true; $('#stop').disabled = false;
     $('#npTitle').textContent = 'Tuning in…';
@@ -289,8 +325,12 @@
       if (ctx) { try { ctx.close(); } catch (e) { /* already closed */ } }
     }
     playing = false; track = null;
+    $('#pickNote').textContent = '';
+    if (recs.some((rc) => rc.want && !rc.full)) $('#saveNote').textContent = 'Stopped before the track ended, so nothing was saved.';
+    recs = recs.filter((rc) => rc.full).slice(-1);
+    saveButton();
     $('#set').classList.remove('on');
-    $('#play').disabled = !table; $('#stop').disabled = true;
+    $('#play').disabled = !table && !shared; $('#stop').disabled = true;
     if (table) { $('#npMeta').textContent = 'Stopped. Play starts the next track.'; renderScore(); }
     notes.length = 0; rings.length = 0;
     drawIdle();
@@ -302,20 +342,36 @@
   }
 
   // Bells: the rows that stand out ring as the playhead passes them, at most one every 2.5 s.
+  // The rows that ring, as places along the line (0 to 1) and how far each stands out.
+  function bellList() {
+    if (shared) return shared.be;
+    const c = col(map.bells); if (!c) return [];
+    const n = Math.max(1, order.length - 1);
+    return c.out.map((o) => ({ x: o.i / n, z: o.z }));
+  }
   function bells(frac) {
-    const c = col(map.bells); if (!c || !c.out.length) return;
-    const row = Math.floor(frac * (order.length - 1));
-    if (lastRow < 0) { lastRow = row; return; }
-    const crossed = c.out.filter((o) => o.i > lastRow && o.i <= row);
-    lastRow = row;
+    const list = bellList(); if (!list.length) return;
+    if (lastFrac < 0) { lastFrac = frac; return; }
+    const crossed = list.filter((o) => o.x > lastFrac && o.x <= frac);
+    lastFrac = frac;
     if (!crossed.length) return;
     const now = performance.now();
     const big = crossed.reduce((a, b) => (b.z > a.z ? b : a));
-    rings.push({ t: now, x: big.i / Math.max(1, order.length - 1) });
+    rings.push({ t: now, x: big.x });
     if (now - lastBell > 2500) { engine.bell(clamp(big.z - 0.5, 2, 5)); lastBell = now; }
   }
 
   $('#vol').oninput = () => { if (engine && engine.ctx) { engine.level = $('#vol').value / 100 * 0.9; engine.out.gain.setTargetAtTime(engine.level, engine.ctx.currentTime, 0.2); } };
+  // Mood and length pickers.
+  [['#pickMood', MOODS, 'mood'], ['#pickLength', LENGTHS, 'length']].forEach(([id, list, k]) => {
+    const sel = $(id);
+    Object.keys(list).forEach((v) => option(sel, v, list[v].label, pick[k]));
+    sel.onchange = () => {
+      pick[k] = sel.value;
+      $('#pickNote').textContent = playing ? 'You’ll hear this from the next track.' : '';
+      if (table) renderScore();
+    };
+  });
   $('#play').onclick = play;
   $('#stop').onclick = stop;
 
@@ -329,6 +385,7 @@
   // Down-sample the trace column to one min/max pair per pixel column.
   let traceCache = { k: -2, pts: null };
   function trace() {
+    if (shared) return shared.pts;
     const k = map.tempo != null ? map.tempo : map.mood;
     if (traceCache.k === k && traceCache.pts && traceCache.order === order) return traceCache.pts;
     const c = col(k);
@@ -358,7 +415,7 @@
     // Five faint staff lines behind the data: the timeline is also a score.
     g.strokeStyle = 'rgba(95,211,198,.10)'; g.lineWidth = 1;
     for (let i = 0; i < 5; i++) { const y = PLOT.y + 30 + i * (PLOT.h - 60) / 4; g.beginPath(); g.moveTo(PLOT.x, y); g.lineTo(PLOT.x + PLOT.w, y); g.stroke(); }
-    const pts = table ? trace() : null;
+    const pts = table || shared ? trace() : null;
     if (pts) {
       // The line itself: played part in sodium, the rest in teal. Where rows outnumber pixels,
       // a faint band shows each pixel's min to max behind the line.
@@ -377,11 +434,11 @@
         g.stroke();
       });
       // Rows that ring bells, as small magenta ticks above the line.
-      const c = col(map.bells);
-      if (c) { g.fillStyle = 'rgba(224,106,154,.8)'; c.out.forEach((o) => { const x = PLOT.x + (o.i / Math.max(1, order.length - 1)) * PLOT.w; g.fillRect(x - 1, PLOT.y - 18, 2, 8); }); }
+      g.fillStyle = 'rgba(224,106,154,.8)';
+      bellList().forEach((o) => { const x = PLOT.x + o.x * PLOT.w; g.fillRect(x - 1, PLOT.y - 18, 2, 8); });
     } else {
       g.fillStyle = 'rgba(236,229,214,.55)'; g.font = '34px VT323, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(table ? 'NO NUMBER COLUMN TO DRAW' : 'INSERT DATA', W / 2, PLOT.y + PLOT.h / 2);
+      g.fillText(table || shared ? 'NO NUMBER COLUMN TO DRAW' : 'INSERT DATA', W / 2, PLOT.y + PLOT.h / 2);
       g.textAlign = 'left';
     }
     if (live) {
@@ -394,7 +451,7 @@
   function drawIdle() {
     drawBase(0, false);
     g.fillStyle = 'rgba(156,150,140,.8)'; g.font = '26px VT323, monospace'; g.textBaseline = 'alphabetic';
-    g.fillText(table ? 'READY · PRESS PLAY' : 'NOW PLAYING YOUR DATA', PLOT.x, H - 60);
+    g.fillText(shared ? 'A SHARED SONG · PRESS PLAY' : table ? 'READY · PRESS PLAY' : 'NOW PLAYING YOUR DATA', PLOT.x, H - 60);
   }
 
   function frame() {
@@ -440,6 +497,191 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------- saving a track as WAV ----------
+  // The mix is copied off the engine's compressor (before the volume control) for each track, from its first
+  // bar to a second after its last, as 16-bit stereo in this tab's memory. Only the track playing now and the
+  // last finished one are kept. Nothing is written anywhere until the visitor presses Save, and then only to
+  // their own device.
+  let recs = [];
+  const TAIL = 1;
+  function recorder(me) {
+    recs = [];
+    const c = me.ctx; if (!c || !c.createScriptProcessor || !me.comp) return;
+    const proc = c.createScriptProcessor(4096, 2, 2), sink = c.createGain();
+    sink.gain.value = 0;
+    me.comp.connect(proc); proc.connect(sink); sink.connect(c.destination);
+    me.recProc = proc;
+    const i16 = (f, from) => { const o = new Int16Array(f.length - from); for (let i = from; i < f.length; i++) { const x = Math.max(-1, Math.min(1, f[i])); o[i - from] = x < 0 ? x * 32768 : x * 32767; } return o; };
+    proc.onaudioprocess = (e) => {
+      if (engine !== me) return;
+      const sec = me.sec;
+      if (sec && !recs.some((rc) => rc.start === sec.startTime)) {
+        recs.push({ start: sec.startTime, end: sec.startTime + sec.totalBars * me.barSec, title: sec.title, L: [], R: [], frames: 0, full: false, want: false });
+      }
+      const b = e.inputBuffer, sr = b.sampleRate, t = e.playbackTime, n = b.length;
+      const l = b.getChannelData(0), r = b.numberOfChannels > 1 ? b.getChannelData(1) : l;
+      let changed = false;
+      for (const rc of recs) {
+        if (rc.full) continue;
+        if (t + n / sr > rc.start && t < rc.end + TAIL) {
+          const from = rc.frames ? 0 : clamp(Math.round((rc.start - t) * sr), 0, n - 1);
+          rc.L.push(i16(l, from)); rc.R.push(i16(r, from)); rc.frames += n - from; rc.rate = sr;
+        }
+        if (t >= rc.end + TAIL && rc.frames) { rc.full = true; changed = true; if (rc.want) saveRec(rc); }
+      }
+      if (changed) {
+        const last = recs.filter((rc) => rc.full).pop();
+        recs = recs.filter((rc) => !rc.full || rc === last);
+        saveButton();
+      }
+    };
+  }
+  // The recording for the track you hear now, or after a stop, the last one that played to the end.
+  function saveTarget() {
+    if (track) return recs.find((rc) => Math.abs(rc.start - track.startTime) < 0.01) || null;
+    return recs.filter((rc) => rc.full).pop() || null;
+  }
+  function saveButton() {
+    const b = $('#save'), rc = saveTarget();
+    b.disabled = !rc || (rc.want && !rc.full);
+    b.textContent = rc && rc.want && !rc.full ? 'Saving when this track ends…' : !track && rc ? '⬇ Save the last full track as WAV' : '⬇ Save this track as WAV';
+  }
+  function saveRec(rc) {
+    rc.want = false;
+    const ch = 2, rate = rc.rate || 44100, bytes = rc.frames * ch * 2;
+    const h = new DataView(new ArrayBuffer(44));
+    const str = (o, x) => { for (let i = 0; i < x.length; i++) h.setUint8(o + i, x.charCodeAt(i)); };
+    str(0, 'RIFF'); h.setUint32(4, 36 + bytes, true); str(8, 'WAVE'); str(12, 'fmt ');
+    h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, ch, true); h.setUint32(24, rate, true);
+    h.setUint32(28, rate * ch * 2, true); h.setUint16(32, ch * 2, true); h.setUint16(34, 16, true); str(36, 'data'); h.setUint32(40, bytes, true);
+    const parts = [h.buffer];
+    rc.L.forEach((L, k) => { const R = rc.R[k], o = new Int16Array(L.length * 2); for (let i = 0; i < L.length; i++) { o[2 * i] = L[i]; o[2 * i + 1] = R[i]; } parts.push(o.buffer); });
+    const blob = new Blob(parts, { type: 'audio/wav' });
+    const name = 'slow-telemetry-' + (String(rc.title || 'track').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'track') + '.wav';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    $('#saveNote').textContent = `Saved ${name} (${(blob.size / 1048576).toFixed(0)} MB) to your downloads. It holds only sound, not your data.`;
+    saveButton();
+  }
+  $('#save').onclick = () => {
+    const rc = saveTarget(); if (!rc) return;
+    if (rc.full) { saveRec(rc); return; }
+    rc.want = true;
+    $('#saveNote').textContent = 'The file saves when this track ends. Keep the page open until then.';
+    saveButton();
+  };
+
+  // ---------- share links ----------
+  // A link holds one track's settings and a rough outline of the line (96 points, 64 heights) after #song=.
+  // The part after # never leaves the browser, so the site's host doesn't see it either. No column names,
+  // values or file contents go in it.
+  let shared = null;
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const TRACE_POINTS = 96, MAX_BELLS = 40;
+  function b64url(str) {
+    const bytes = new TextEncoder().encode(str); let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0), left = bytes.length - i;
+      out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (left > 1 ? B64[(n >> 6) & 63] : '') + (left > 2 ? B64[n & 63] : '');
+    }
+    return out;
+  }
+  function unb64url(s) {
+    const bytes = [];
+    for (let i = 0; i < s.length; i += 4) {
+      const q = [0, 1, 2, 3].map((k) => (i + k < s.length ? B64.indexOf(s[i + k]) : 0));
+      if (q.some((x) => x < 0)) throw new Error('bad link');
+      const n = (q[0] << 18) | (q[1] << 12) | (q[2] << 6) | q[3];
+      bytes.push((n >> 16) & 255); if (i + 2 < s.length) bytes.push((n >> 8) & 255); if (i + 3 < s.length) bytes.push(n & 255);
+    }
+    return new TextDecoder().decode(new Uint8Array(bytes));
+  }
+
+  function makeLink() {
+    const L = lastShare, p = L && L.p; if (!p) return null;
+    const pts = trace() || [];
+    let tr = '';
+    for (let i = 0; i < TRACE_POINTS && pts.length; i++) {
+      const v = pts[Math.floor(i * pts.length / TRACE_POINTS)];
+      tr += v ? B64[clamp(Math.round((v[0] + v[1]) / 2 * 63), 0, 63)] : '.';
+    }
+    const be = bellList().slice().sort((a, b) => b.z - a.z).slice(0, MAX_BELLS)
+      .map((o) => [Math.round(clamp(o.x, 0, 1) * 999), Math.round(clamp(o.z, 0, 9.9) * 10)]);
+    const o = {
+      v: 1, s: p.style, b: p.bpm, k: p.key, m: p.mood === 'dark' ? 0 : 1, mk: L.mk, t: p.toneHz, a: +p.air.toFixed(3), d: +p.density.toFixed(3),
+      p: p.padHz, sd: ((p.seed || 1) + L.idx * 7919) >>> 0, r: p.rain ? 1 : 0, f: p.feel ? [p.feel.sky, p.feel.breeze] : 0,
+      w: p.swingScale || 1, L: p.lengthSec || 0, av: L.avoid || [], tr, be,
+    };
+    return location.origin + location.pathname + '#song=' + b64url(JSON.stringify(o));
+  }
+
+  // Reads a link someone else made, so every value is checked before it reaches the engine.
+  function readShare() {
+    const m = /^#song=([A-Za-z0-9_-]{16,4000})$/.exec(location.hash || '');
+    if (!m) return null;
+    let o;
+    try { o = JSON.parse(unb64url(m[1])); } catch (e) { return null; }
+    const num = (x, lo, hi) => (typeof x === 'number' && isFinite(x) && x >= lo && x <= hi ? x : null);
+    if (!o || o.v !== 1 || !M.STYLE_ORDER.includes(o.s)) return null;
+    const v = { s: o.s, b: num(o.b, 40, 140), k: num(o.k, 0, 11), t: num(o.t, 800, 6000), a: num(o.a, 0, 1), d: num(o.d, 0.25, 0.75),
+      p: num(o.p, 300, 1500), sd: num(o.sd, 0, 4294967295), w: num(o.w, 0.5, 1.5), L: num(o.L, 0, 400) };
+    if (Object.values(v).some((x) => x === null) || !Number.isInteger(v.k)) return null;
+    v.m = o.m === 0 ? 'dark' : 'bright';
+    v.r = o.r === 1;
+    v.mk = typeof o.mk === 'string' && Object.prototype.hasOwnProperty.call(MOODS, o.mk) ? o.mk : 'data';
+    v.f = Array.isArray(o.f) && o.f.length === 2 && o.f.every((x) => num(x, 0, 1) !== null) ? { sky: o.f[0], breeze: o.f[1] } : null;
+    v.av = Array.isArray(o.av) ? o.av.filter((x) => typeof x === 'string' && x.length <= 300 && /^[A-Za-z0-9#|.+-]*$/.test(x)).slice(0, 4) : [];
+    const tr = typeof o.tr === 'string' ? o.tr.slice(0, TRACE_POINTS) : '';
+    v.pts = tr.length >= 2 ? [...tr].map((ch) => { const q = B64.indexOf(ch); return q < 0 ? null : [q / 63, q / 63]; }) : null;
+    v.be = (Array.isArray(o.be) ? o.be : []).slice(0, MAX_BELLS)
+      .filter((x) => Array.isArray(x) && num(x[0], 0, 999) !== null && num(x[1], 0, 99) !== null)
+      .map((x) => ({ x: x[0] / 999, z: x[1] / 10 }));
+    return v;
+  }
+
+  function sharedParams() {
+    const v = shared, S = M.STYLES[v.s];
+    return {
+      bpm: Math.round(v.b), key: v.k, keyName: KEY_NAMES[v.k], keyFrom: '', mood: v.m,
+      moodName: v.mk === 'data' ? 'from their data' : MOODS[v.mk].label.toLowerCase(),
+      feel: v.f || undefined, swingScale: v.w, lengthSec: v.L || undefined,
+      drums: v.s !== 'ambient', drumReason: v.s === 'ambient' ? 'ambient, no drums' : 'drums on',
+      toneHz: Math.round(v.t), air: v.a, blank: 0, density: v.d, padHz: Math.round(v.p),
+      seed: v.sd, style: v.s, styleName: v.r ? 'RAINY DAY' : S.name, rain: v.r, bpmRange: S.bpm,
+      bellCount: v.be.length, avoid: v.av,
+    };
+  }
+
+  function enterShared() {
+    stop();
+    lastShare = null; $('#shareUrl').hidden = true; $('#shareNote').textContent = '';
+    recs = []; $('#saveNote').textContent = ''; saveButton();
+    $('#sharedNote').hidden = false; $('#picks').hidden = true;
+    ['#step2', '#step3'].forEach((id) => { $(id).hidden = true; });
+    $('#step4').hidden = false;
+    $('#play').disabled = false;
+    $('#npTitle').textContent = 'A shared song';
+    $('#npMeta').textContent = 'Press play to hear it. The TV draws the outline of their line as it plays.';
+    $('#npDl').textContent = '';
+    drawIdle();
+    $('#step4').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function leaveShared() {
+    shared = null;
+    if (/^#song=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    $('#sharedNote').hidden = true; $('#picks').hidden = false;
+  }
+
+  $('#share').onclick = () => {
+    const url = makeLink(); if (!url) return;
+    const box = $('#shareUrl'); box.value = url; box.hidden = false; box.focus(); box.select();
+    const done = (ok) => { $('#shareNote').textContent = (ok ? 'Link copied. ' : 'Copy the link above. ') + 'Anyone who opens it hears this track. It holds the track’s settings and a rough outline of your line, not your file.'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(false));
+    else done(false);
+  };
+  window.addEventListener('hashchange', () => { const v = readShare(); if (v) { shared = v; enterShared(); } });
+
   // ---------- inputs ----------
   $('#file').onchange = (e) => loadFile(e.target.files[0]);
   const drop = $('#drop');
@@ -470,6 +712,7 @@
     loadText(lines.join('\n'), 'made-up-cafe-year.csv (an invented example)');
   };
 
-  drawIdle();
+  shared = readShare();
+  if (shared) enterShared(); else drawIdle();
   if (document.fonts) document.fonts.ready.then(() => { if (!playing) drawIdle(); });
 })();
