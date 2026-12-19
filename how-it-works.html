@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · Slow Telemetry</title>
+<meta name="description" content="How Slow Telemetry works: lofi composed live by code in the browser, steered by public weather, earthquake, tide and space data, and kept on YouTube around the clock.">
+<link rel="icon" type="image/png" href="brand/logo/logo-64.png">
+<!-- Same lock-down as play.html and privacy.html: only the site's own files load, nothing is sent anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="play/fonts/fonts.css">
+<style>
+/* Tokens mirror design/tokens.css (--st-*), as in play.html and privacy.html. */
+:root{--room:#120f18;--room2:#1b1624;--ink:#ECE5D6;--muted:#9C968C;--sodium:#F2C744;--teal:#5FD3C6;--osd:#9CFFB0;--line:rgba(236,229,214,.12);
+  --mono:"Martian Mono",ui-monospace,monospace;--vt:"VT323",ui-monospace,monospace;--sans:"Instrument Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+html{background:#07060a;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.6 var(--sans);background:linear-gradient(180deg,var(--room2),var(--room) 60%,#0c0a10)}
+a{color:var(--teal)}
+a:focus-visible{outline:2px solid var(--sodium);outline-offset:3px}
+.wrap{max-width:820px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;gap:14px;padding:22px 0;flex-wrap:wrap}
+header img{width:44px;height:44px}
+header .name{font:28px/1 var(--vt);letter-spacing:2px;color:var(--sodium)}
+header nav{margin-left:auto;font:13px var(--mono);display:flex;gap:16px;flex-wrap:wrap}
+h1{font:400 56px/0.95 var(--vt);letter-spacing:2px;color:var(--sodium);margin:24px 0 10px;text-shadow:0 0 18px rgba(242,199,68,.25)}
+h2{font:400 34px/1.05 var(--vt);letter-spacing:1.5px;margin:52px 0 10px}
+h2 .ch{color:var(--osd);font-size:22px;margin-right:10px;vertical-align:2px}
+h3{font:600 17px/1.3 var(--sans);margin:28px 0 6px;color:var(--ink)}
+p,li{max-width:66ch}
+section p,li{color:#d6cfc1}
+.lede{font-size:19px;color:var(--ink)}
+ul{padding-left:20px}
+li{margin-bottom:8px}
+b{color:var(--ink)}
+code{font:13px var(--mono);color:var(--sodium);background:rgba(242,199,68,.07);padding:1px 5px;border-radius:2px}
+pre{margin:14px 0 18px;padding:14px 16px;background:#0c0a10;border:1px solid var(--line);border-left:2px solid var(--teal);border-radius:2px;overflow-x:auto;font:12.5px/1.65 var(--mono);color:#d6cfc1}
+pre code{background:none;padding:0;color:inherit;font:inherit}
+pre .c{color:var(--muted)}
+.toc{margin:28px 0 0;padding:16px 18px;border:1px solid var(--line);border-radius:2px;background:rgba(27,22,36,.6)}
+.toc .label{font:12px var(--mono);color:var(--muted);letter-spacing:1px;margin-bottom:6px}
+.toc ol{margin:0;padding-left:22px;columns:2;column-gap:28px}
+.toc li{margin-bottom:4px;break-inside:avoid}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 8px;padding:0;list-style:none}
+.flow li{margin:0;padding:12px;border:1px solid var(--line);border-radius:2px;background:rgba(27,22,36,.7);font-size:14px;max-width:none}
+.flow li b{display:block;font:400 22px/1 var(--vt);letter-spacing:1px;color:var(--teal);margin-bottom:6px}
+.tablewrap{overflow-x:auto;margin:14px 0 18px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}
+th{font:12px var(--mono);color:var(--muted);font-weight:400;letter-spacing:.5px}
+td:first-child{color:var(--ink);min-width:170px}
+td{color:#d6cfc1}
+.note{font-size:14px;color:var(--muted)}
+footer{padding:30px 0 50px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:56px}
+footer p{margin:0 0 6px;max-width:none}
+@media (max-width:700px){h1{font-size:44px}.flow{grid-template-columns:1fr 1fr}.toc ol{columns:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="brand/logo/logo-64.png" alt="">
+    <div class="name">SLOW TELEMETRY</div>
+    <nav><a href="./">Play your data</a><a href="how-it-works.html" aria-current="page">How it works</a><a href="https://www.youtube.com/@slowtelemetry" rel="noopener">Watch the stream</a></nav>
+  </header>
+
+  <main>
+    <h1>HOW IT WORKS</h1>
+    <p class="lede">Slow Telemetry is a retro TV in a dark room, flipping channels and playing lofi around the clock. Every note is composed by code as it airs, and live public data decides how each song goes. There are no samples, no stock tracks, no AI-generated audio and no generated images.</p>
+    <p>This page walks through the whole thing: where the data comes from, how a song is written from it, how the TV draws what you see, and how the stream stays on YouTube day and night.</p>
+
+    <ol class="flow" aria-label="The path from data to stream">
+      <li><b>DATA</b>Public US government feeds, fetched every 15 minutes.</li>
+      <li><b>SONG</b>Each song is tuned to one US city, and its weather steers the music.</li>
+      <li><b>TV</b>A web page synthesises the sound and draws the channels.</li>
+      <li><b>STREAM</b>A server films that page and sends it to YouTube.</li>
+    </ol>
+
+    <nav class="toc" aria-label="On this page">
+      <div class="label">ON THIS PAGE</div>
+      <ol>
+        <li><a href="#data">The data</a></li>
+        <li><a href="#city">One city per song</a></li>
+        <li><a href="#steers">What the data steers</a></li>
+        <li><a href="#sound">Making sound from nothing</a></li>
+        <li><a href="#song">Writing a song</a></li>
+        <li><a href="#rhythm">Rhythm and feel</a></li>
+        <li><a href="#tv">The TV and its channels</a></li>
+        <li><a href="#stream">Keeping it on air</a></li>
+        <li><a href="#play">Play your data</a></li>
+        <li><a href="#rules">Rules we keep</a></li>
+      </ol>
+    </nav>
+
+    <section id="data">
+      <h2><span class="ch">01</span>The data</h2>
+      <p>Everything comes from free, public US government feeds. Every 15 minutes the stream's server fetches fresh readings and saves them as small data files. If a feed doesn't answer, the last good file stays in place, so the TV always has something true to show.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Source</th><th>What we read</th></tr></thead>
+        <tbody>
+          <tr><td>National Weather Service</td><td>Temperature, sky, wind speed and direction at 61 city weather stations</td></tr>
+          <tr><td>NOAA Space Weather Prediction Center</td><td>Solar wind speed and density, the planetary Kp index, and the aurora forecast</td></tr>
+          <tr><td>NOAA tides and buoys</td><td>Water levels at 22 tide gauges, and waves and water temperature at ocean buoys</td></tr>
+          <tr><td>NOAA radar and lightning</td><td>The national radar mosaic for the last two hours, and lightning flashes near each city from the GOES weather satellites</td></tr>
+          <tr><td>USGS</td><td>Earthquakes from the past hours, and a river gauge</td></tr>
+          <tr><td>NASA</td><td>The space station's published orbit, for the night sky channel</td></tr>
+        </tbody>
+      </table></div>
+      <p>The sun and moon aren't fetched at all: the page works out their positions and the moon's phase from standard astronomy formulas, and labels them COMPUTED. Every other reading on screen says whether it is LIVE or CACHED, worked out from when its file was fetched. Nothing is invented. If a feed is missing, the screen says so and the music falls back to a gentle default.</p>
+      <p>Earthquakes, wind and storms are shown calmly, as a record of what happened, never as warnings or alerts. Slow Telemetry is something to leave on, not a weather or safety service.</p>
+    </section>
+
+    <section id="city">
+      <h2><span class="ch">02</span>One city per song</h2>
+      <p>The stream tours 61 US cities: roughly the 50 largest metro areas, plus a few more so every region is on it, from Anchorage to Honolulu to Miami. Each new song is tuned to the next city on the tour, in a shuffled order so neighbours don't follow each other. A full tour takes about three hours.</p>
+      <p>That city's weather plays the song. The title card names it after its sky and local time there, like "Partly Cloudy in Honolulu, 12:15 PM", and every channel follows that city until the song ends.</p>
+      <p>The data is read once, when a song starts. Tempo, key and mood never change in the middle of a song, which keeps it musical: the next song simply comes out a little different.</p>
+    </section>
+
+    <section id="steers">
+      <h2><span class="ch">03</span>What the data steers</h2>
+      <p>First the city picks a style. There are seven kinds of lofi: hip hop, jazz, chillhop, synthwave, vaporwave, lofi piano and sleep/ambient. Five of them are dealt from a shuffled deck so the same one never plays twice in a row. The other two are tied to the city: <b>lofi piano</b> plays only, and always, when it's raining there, with the rain in the mix, and <b>sleep/ambient</b> plays only between 8 pm and 6 am local time there, and always from 1 to 6 am.</p>
+      <p>The style sets the tempo range, the swing, the instruments and the drum kit. The data then decides where inside that range the song sits:</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Reading</th><th>What it changes</th></tr></thead>
+        <tbody>
+          <tr><td>The city's warmth, daylight, sky and wind</td><td>Tempo, inside the style's range. Warm, sunny, breezy afternoons run faster; cold, grey, still nights slow down.</td></tr>
+          <tr><td>The city's sky, daylight and warmth</td><td>Major or minor. A bright sky leans major; cloud, fog, rain, snow, cold and night lean minor. From 1 to 6 am it's always minor.</td></tr>
+          <tr><td>The city's temperature</td><td>The key, chosen around the circle of fifths. It also sets the swing: warm cities lean back a little, cold ones play straighter.</td></tr>
+          <tr><td>The city's sky and wind</td><td>The chords. Rain and grey skies bring darker borrowed chords; a clear sky brings brighter ones. Still air changes chord every two bars, a breeze every bar, strong wind faster.</td></tr>
+          <tr><td>Wind speed</td><td>Air: ghost hi-hats and tape hiss. In real storm wind, a gusting wind bed swells in under the music.</td></tr>
+          <tr><td>Snow</td><td>A muffled tone, a few beats per minute slower, and a quiet high shimmer.</td></tr>
+          <tr><td>Thunderstorms and lightning</td><td>The rainy-day piano, a soft flash on screen, and a far-off rumble for strikes close to the city, delayed by how long sound takes to travel that far.</td></tr>
+          <tr><td>Earthquakes in the past hour</td><td>How busy the melody is, and one soft bell for each quake.</td></tr>
+          <tr><td>The tide nearest the city</td><td>How much the pads swell.</td></tr>
+          <tr><td>Solar wind speed</td><td>A small tempo nudge, and a high shimmer that brightens with faster wind.</td></tr>
+          <tr><td>Planetary Kp index</td><td>Only during a geomagnetic storm (Kp 5 or more, which is rare): an aurora pad swells in over the song.</td></tr>
+        </tbody>
+      </table></div>
+      <p>On the stream, a card beside the TV called "The data is playing" shows each of these as it happens, with the reading that caused it.</p>
+    </section>
+
+    <section id="sound">
+      <h2><span class="ch">04</span>Making sound from nothing</h2>
+      <p>All of the music is synthesised in the browser with the Web Audio API, a sound engine built into every modern browser. There are no recordings anywhere in it. Every instrument is built from two raw ingredients: oscillators (simple tones like sine, square and sawtooth waves) and noise, shaped with filters and volume envelopes.</p>
+      <p>A kick drum, for example, is a single tone that drops quickly in pitch while it fades out. Here is the engine's kick, lightly trimmed:</p>
+<pre><code><span class="c">// A kick: a tone that falls from 115 Hz to 42 Hz in a seventh of a second, then fades.</span>
+kick(t, v) {
+  const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+  o.frequency.setValueAtTime(115, t);
+  o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(0.42 * v, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+  o.connect(g); g.connect(this.drumBus);
+  o.start(t); o.stop(t + 0.5);
+}</code></pre>
+      <p>Snares and hi-hats are bursts of noise through different filters. The electric piano, flute, vibraphone, plucks, synths and pads are layered oscillators with their own filters, vibrato and reverb. Three bass sounds (a round sub, a plucked upright and a warm synth) are picked per song.</p>
+      <h3>The lofi sound</h3>
+      <p>Lofi is partly about what's taken away. Everything runs through one shared chain before it reaches your speakers:</p>
+      <ul>
+        <li><b>A low-pass filter</b> softens the top end, like an old tape or a speaker in the next room. The data moves it: night and snow close it down, bright afternoons open it up.</li>
+        <li><b>Gentle saturation</b> rounds off the peaks the way analogue gear does.</li>
+        <li><b>A compressor</b> keeps the level even, so nothing jumps out while you work or sleep.</li>
+        <li><b>Tape wow</b>, a slow wobble in pitch, plus tape hiss and vinyl crackle between songs.</li>
+        <li><b>Reverb</b> made by the code itself rather than recorded from a real room. Vaporwave gets an extra-long one, like an empty shopping mall.</li>
+      </ul>
+      <h3>Timing</h3>
+      <p>Browsers are busy, so the engine doesn't play notes the instant it decides on them. Every 40 milliseconds it looks a short way ahead and books every note due in that window on the audio clock, which is precise to the sample. That keeps the groove steady even when the page is busy drawing.</p>
+<pre><code><span class="c">// Book every sixteenth note that falls in the next 0.3 seconds on the audio clock.</span>
+tick() {
+  const ahead = document.hidden ? 1.5 : 0.3;
+  while (this.nextTime &lt; this.ctx.currentTime + ahead) {
+    if (this.step === 0) this.startBar(this.nextTime);
+    this.playStep(this.step, this.nextTime);
+    this.nextTime += this.dur16;
+    this.step++;
+    <span class="c">// ...move to the next bar, and end the song when its form is done</span>
+  }
+}</code></pre>
+    </section>
+
+    <section id="song">
+      <h2><span class="ch">05</span>Writing a song</h2>
+      <p>Every song is written fresh as it starts. It runs 2 to 4 minutes in a simple song form: an intro, an A section with a two-bar melody hook, a contrasting B section, A again, and an outro that fades into a few seconds of needle crackle before the next song.</p>
+      <h3>Chords by the rules of harmony</h3>
+      <p>Rather than pick from a list of stock progressions, the engine composes new chords for each song, following the same rules a jazz or pop writer would:</p>
+      <ul>
+        <li><b>Functional harmony.</b> Chords move from home, out to tension and back home. Every dominant chord resolves the way the ear expects.</li>
+        <li><b>Lofi and jazz colour.</b> Seventh, ninth, eleventh and thirteenth chords, ii–V–I turns, tritone substitutions, and chords borrowed from the minor key.</li>
+        <li><b>Style vocabulary.</b> Jazz leans on substitutions, synthwave on plain minor moves, vaporwave on city-pop changes, and sleep/ambient on two to four slow chords with nothing pulling hard.</li>
+        <li><b>Form.</b> Loops are 4 or 8 bars, the hook always lands on the same chords, and each loop ends with a cadence back home.</li>
+        <li><b>Voice leading.</b> Each chord is voiced as close as possible to the one before, so the notes glide rather than jump, and clashing intervals are ruled out.</li>
+      </ul>
+      <p>A built-in checker tests each new progression against those rules, written separately from the composer. If a song ever failed, the engine would fall back to a set of hand-written progressions. In 8,000 test songs, none did.</p>
+      <h3>Melody and bass</h3>
+      <p>The hook is a short two-bar phrase written for the song, which comes back in every A section so the song has something to hold on to. Between hooks the melody wanders over the chords, busier when there have been more earthquakes. The bass reads written patterns against whatever chord is playing (root, fifth, third, seventh, octave, ghost notes and approach notes), so it always fits the harmony. Jazz walks the bass in its B section; synthwave pulses in eighth notes; vaporwave holds long notes.</p>
+    </section>
+
+    <section id="rhythm">
+      <h2><span class="ch">06</span>Rhythm and feel</h2>
+      <p>Drums are written as patterns, one character per sixteenth note. <code>X</code> is a full hit, <code>x</code> a softer one, <code>o</code> and <code>g</code> are ghost notes, and <code>.</code> is a rest. Here is one of the boom-bap grooves:</p>
+<pre><code><span class="c">// kick, snare and hi-hat for one bar of the "classic" boom-bap groove</span>
+k: 'X......o..x.....'
+s: '....X.......X..g'
+h: 'X-x-X-x-X-x-X-x-'</code></pre>
+      <p>Each drum kit has several grooves. A song draws one for its A section, a different one for the repeat, and usually a half-time groove for B. Now and then the drums drop out for a bar at the end of a phrase, the way a real drummer would leave space.</p>
+      <ul>
+        <li><b>Loose timing.</b> Real lofi sits slightly off the grid. Each song gets its own lean: the kick a touch early, the snare a touch late, the bass and keys a little behind. Hip hop is the loosest; synthwave stays tight.</li>
+        <li><b>Swing</b> varies per song, on top of the warm-city lean.</li>
+        <li><b>Meter.</b> About one song in six isn't in 4/4: jazz can be a 3/4 waltz, and piano and sleep/ambient can roll in 12/8. Never two in a row, and nothing jumpier than that, because this music is meant to be left on.</li>
+      </ul>
+    </section>
+
+    <section id="tv">
+      <h2><span class="ch">07</span>The TV and its channels</h2>
+      <p>The whole stream is one web page. It draws an old TV sitting on a cable box in a dark room, and channel-surfs on its own with a burst of static between channels. One lap takes about 20 minutes, and the music visualiser is on screen more than half the time.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Channel</th><th>What it shows</th></tr></thead>
+        <tbody>
+          <tr><td>CH 03 · Visualiser</td><td>The music drawn as it plays, in ten visualiser styles, from a ring to an oscilloscope to VU meters. The page listens to its own audio output and draws from what it hears.</td></tr>
+          <tr><td>CH 07 · Conditions</td><td>The song's city as an original pixel scene, with its live weather. Each new song opens with a short visit here.</td></tr>
+          <tr><td>CH 09 · Radar</td><td>A pixel map of the US with the last two hours of radar looping over it.</td></tr>
+          <tr><td>CH 05 · Surf report</td><td>A pixel beach whose waves follow a real buoy: a set rolls in once per wave period, as tall as the measured waves.</td></tr>
+          <tr><td>CH 08 · Field station</td><td>A harbour pier where the water rises and falls with the nearest tide gauge, a seismograph drum with one spike per earthquake, and a windsock that follows the city's wind.</td></tr>
+          <tr><td>CH 11 · Space weather</td><td>Solar wind speed and density, and the Kp index as a nine-step bar.</td></tr>
+          <tr><td>CH 12 · Aurora</td><td>A northern lake under aurora curtains, as bright as NOAA's forecast.</td></tr>
+          <tr><td>CH 13 · Sky tonight</td><td>The night sky over the song's city: the moon in its real place and phase, sunset and sunrise, and the next space station pass you could see from there.</td></tr>
+          <tr><td>CH 00 · Station ID</td><td>The ident and the credits, between laps.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>The city scenes</h3>
+      <p>Each city is drawn from one of 13 regional templates (Northeast, Gulf, Plains, Pacific, Alaska, Hawaii and so on) with an invented, seeded skyline and one or two simplified landmarks drawn in a few code shapes, like a catenary arch for St. Louis or grain elevators for Buffalo. There are no photos, logos or copied artwork.</p>
+      <p>Day and night follow the real sky: the city's local time is checked against its actual sunrise and sunset for today, worked out from its latitude and longitude, so Anchorage gets its short December days. Cloud, rain, snow, fog and wind come from the city's latest weather report. The window behind the TV shows the same weather: raindrops bead and run down the glass, frost creeps in from the corners in snow, and both dry off when the sky clears.</p>
+      <h3>Screen styles</h3>
+      <p>Nine screen filters shuffle per song: CRT, Trinitron, VHS, dot mask, green phosphor, amber, black and white, and two that redraw the picture as ASCII text or one-bit dither.</p>
+    </section>
+
+    <section id="stream">
+      <h2><span class="ch">08</span>Keeping it on air</h2>
+      <p>The TV page is the same page you could open in a browser, running in a stream mode that needs no clicks: it starts the music by itself and changes channels on its own.</p>
+      <p>A rented cloud server in the US keeps that page open around the clock. It runs a hidden copy of Chrome on a virtual screen with a virtual sound card. A video tool called ffmpeg films that screen, records the sound card, and sends both to YouTube Live as an ordinary video stream. If the connection drops, it reconnects by itself. If anything crashes, the server restarts it. The same server fetches the fresh data every 15 minutes.</p>
+      <h3>A new broadcast every 12 hours</h3>
+      <p>YouTube doesn't keep a recording of a live broadcast that runs longer than 12 hours. So that every stretch is saved as a replay you can go back to, the stream runs in blocks of just under 12 hours:</p>
+      <ul>
+        <li>After about 11½ hours on air, the server waits for the next quiet break between songs, so no song is cut off.</li>
+        <li>It creates the next broadcast through YouTube's API, copying the current one's title, description and settings, and sets it to start by itself.</li>
+        <li>It ends the old broadcast, which becomes a replay, stays off air for about 30 seconds, then reconnects. The new broadcast goes live on its own.</li>
+        <li>If no song break comes in time, it switches anyway; a block never runs past 11 hours 50 minutes. If YouTube's API doesn't answer, it stays on air and tries again 10 minutes later, so a hiccup never takes the stream down.</li>
+      </ul>
+      <p>The page keeps playing through the gap; only the connection to YouTube pauses. As a safety net, a minute after every reconnect the server checks that a broadcast is actually live, and starts one if not.</p>
+    </section>
+
+    <section id="play">
+      <h2><span class="ch">09</span>Play your data</h2>
+      <p><a href="./">Play your data</a> runs the very same music engine on your own CSV file. Instead of weather, each part of the song reads one summary of a column: tempo from how jumpy it is row to row, mood from whether it rises or falls, the key from its most common value, the tone from where it ends, melody from its spread, pads from its middle value, air from blank cells, and a bell for each row that stands far out from the rest.</p>
+      <p>Everything happens in your browser. The file is never uploaded, the page's security policy blocks it from sending anything anywhere, and columns that look like personal information are left out of the music. The <a href="privacy.html">privacy page</a> has the details.</p>
+    </section>
+
+    <section id="rules">
+      <h2><span class="ch">10</span>Rules we keep</h2>
+      <ul>
+        <li><b>Everything is original.</b> Every sound and picture is made by code. No samples, no stock music, no AI-generated audio or images, and no logos, signs or copied artwork. Landmarks are simplified and invented.</li>
+        <li><b>Real data only.</b> Free US government or public-domain sources, with their terms checked. No reading on screen is made up.</li>
+        <li><b>Calm by design.</b> Motion and sound stay gentle enough to leave on for hours, and nothing is presented as a warning or an alert.</li>
+        <li><b>It never repeats.</b> Every song is composed once, for one city at one moment, and then it's gone.</li>
+      </ul>
+      <p class="note">Data courtesy of the National Weather Service, NOAA, the U.S. Geological Survey and NASA. Slow Telemetry is not affiliated with or endorsed by any of these agencies. Fonts are VT323, Martian Mono and Instrument Sans, under the SIL Open Font License.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Slow Telemetry · lofi composed live by code, steered by data. Not affiliated with any of the agencies whose public data it plays.</p>
+    <p><a href="./">Play your data</a> · <a href="privacy.html">Privacy policy</a> · <a href="https://www.youtube.com/@slowtelemetry" rel="noopener">Watch the stream</a></p>
+  </footer>
+</div>
+</body>
+</html>
