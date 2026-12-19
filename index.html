@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play your data · Slow Telemetry</title>
+<meta name="claude:search" content="A landing page where you drop in a CSV file and hear it played as lofi. It detects each column's type (numbers, dates, categories, yes/no), lets you choose which column steers tempo, mood, key, tone, melody, pads and bells, then composes a track live in the browser while a small retro CRT TV draws the data as a line. Data sonification; nothing is uploaded.">
+<meta name="description" content="Drop in a CSV and hear it as lofi. Slow Telemetry reads your columns, works out what kind of data each one holds, and composes a track from it live in your browser. Your file never leaves your computer.">
+<link rel="icon" type="image/png" href="brand/logo/logo-64.png">
+<!-- The page may load only its own files and may not send anything anywhere (connect-src 'none', no forms).
+     Your CSV is read by FileReader inside this tab. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'none'; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="play/fonts/fonts.css">
+<style>
+/* VOICE: late-night, warm, unhurried. Same room as the stream, a smaller TV.
+   IDEA: hand the TV your spreadsheet; it plays it back as lofi.
+   COLOUR and TYPE: tokens mirror design/tokens.css (--st-*). Sodium leads, teal says what data does,
+   magenta for the loud and the unusual, green only for the OSD channel number. */
+:root{
+  --room:#120f18; --room2:#1b1624; --desk:#1d140d; --plastic:#2b2a2f; --plastic-hi:#3b3a40; --plastic-lo:#18171b;
+  --ink:#ECE5D6; --muted:#9C968C; --sodium:#F2C744; --sodium-hi:#FFDD6E; --teal:#5FD3C6; --magenta:#E06A9A; --osd:#9CFFB0;
+  --card:rgba(10,9,14,.72); --line:rgba(236,229,214,.12);
+  --mono:"Martian Mono",ui-monospace,monospace; --vt:"VT323",ui-monospace,monospace; --sans:"Instrument Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:#07060a}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 var(--sans);
+  background:radial-gradient(1100px 700px at 50% 12%,rgba(242,199,68,.07),transparent 70%),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 2px,transparent 2px 64px),
+    linear-gradient(180deg,var(--room2),var(--room) 60%,#0c0a10)}
+a{color:var(--teal)}
+a:focus-visible,button:focus-visible,select:focus-visible,label.drop:focus-within{outline:2px solid var(--sodium);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header.top{display:flex;align-items:center;gap:14px;padding:22px 0}
+header.top img{width:44px;height:44px;image-rendering:auto}
+header.top .name{font:28px/1 var(--vt);letter-spacing:2px;color:var(--sodium)}
+header.top .sub{font:12px/1.3 var(--mono);color:var(--muted)}
+header.top nav{margin-left:auto;font:13px var(--mono)}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;padding:24px 0 40px}
+.hero h1{font:400 64px/0.95 var(--vt);letter-spacing:2px;color:var(--sodium);margin:0 0 16px;text-shadow:0 0 18px rgba(242,199,68,.25)}
+.hero p.lede{font-size:19px;margin:0 0 12px;max-width:34em}
+.hero p.small{color:var(--muted);font-size:14px;margin:0}
+.privacy{display:inline-flex;gap:8px;align-items:center;margin-top:18px;font:12px/1.4 var(--mono);color:var(--teal);border:1px solid rgba(95,211,198,.35);padding:7px 11px;border-radius:2px}
+
+/* The set */
+.set{position:relative;aspect-ratio:1.33;border-radius:30px 30px 24px 24px;padding:22px 22px 58px;
+  background:linear-gradient(160deg,var(--plastic-hi),var(--plastic) 30%,var(--plastic-lo));
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.08),inset 0 -6px 12px rgba(0,0,0,.5),0 30px 60px rgba(0,0,0,.6)}
+.bezel{position:relative;height:100%;border-radius:26px;background:#0d0c10;padding:9px;box-shadow:inset 0 0 0 2px #050507,inset 0 8px 18px rgba(0,0,0,.8)}
+.screen{position:relative;height:100%;border-radius:36px/30px;overflow:hidden;background:#050608;box-shadow:0 0 34px rgba(242,199,68,.12)}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%}
+.screen .scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px);mix-blend-mode:multiply}
+.screen .glass{position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(120% 90% at 30% 12%,rgba(255,255,255,.08),transparent 40%),radial-gradient(100% 100% at 50% 50%,transparent 62%,rgba(0,0,0,.55) 100%);box-shadow:inset 0 0 60px rgba(0,0,0,.7)}
+.set .plate{position:absolute;left:30px;bottom:18px;font:11px/1 var(--mono);letter-spacing:3px;color:#7d7a80}
+.set .lamp{position:absolute;right:34px;bottom:22px;width:9px;height:9px;border-radius:50%;background:#2a2a2a;box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
+.set.on .lamp{background:var(--osd);box-shadow:0 0 10px var(--osd)}
+.set .knobs{position:absolute;right:58px;bottom:16px;display:flex;gap:10px}
+.set .knobs i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a4950,#1c1b20);box-shadow:0 2px 3px rgba(0,0,0,.6)}
+
+/* Steps */
+section.step{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:26px 28px;margin:0 0 22px}
+.step h2{display:flex;align-items:baseline;gap:14px;margin:0 0 6px;font:400 34px/1 var(--vt);letter-spacing:1.5px;color:var(--ink)}
+.step h2 .n{color:var(--sodium)}
+.step p.hint{margin:0 0 18px;color:var(--muted);font-size:14px;max-width:62em}
+.step[hidden]{display:none}
+label.drop{display:grid;place-items:center;text-align:center;min-height:150px;border:2px dashed rgba(242,199,68,.4);border-radius:3px;cursor:pointer;padding:20px;transition:background .3s,border-color .3s}
+label.drop:hover,label.drop.over{background:rgba(242,199,68,.06);border-color:var(--sodium)}
+label.drop b{display:block;font:400 30px/1 var(--vt);color:var(--sodium);letter-spacing:1.5px;margin-bottom:6px}
+label.drop span{color:var(--muted);font-size:14px}
+label.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.row-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+button{font:600 13px/1 var(--mono);letter-spacing:.5px;color:var(--ink);background:#26242c;border:1px solid #3d3a44;border-radius:2px;padding:11px 16px;cursor:pointer}
+button:hover{border-color:var(--sodium)}
+button.primary{background:var(--sodium);color:#16121c;border-color:var(--sodium)}
+button.primary:hover{background:var(--sodium-hi)}
+button:disabled{opacity:.45;cursor:default}
+.status{font:13px/1.5 var(--mono);color:var(--muted);min-height:1.5em}
+.status.err{color:var(--magenta)}
+
+table{width:100%;min-width:620px;border-collapse:collapse;font-size:14px}
+th{font:600 11px/1.2 var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.col{font:600 13px/1.3 var(--mono);color:var(--ink);min-width:110px;max-width:220px;overflow-wrap:anywhere}
+td.eg{font:12px/1.5 var(--mono);color:var(--muted);max-width:280px;overflow-wrap:anywhere}
+td.why{font-size:13px;color:var(--muted)}
+select{font:13px var(--mono);color:var(--ink);background:#1a1820;border:1px solid #3d3a44;border-radius:2px;padding:7px 8px;max-width:100%}
+.tscroll{overflow-x:auto}
+.pii{margin:0 0 16px;padding:10px 14px;border-left:3px solid var(--sodium);background:rgba(242,199,68,.07);font-size:14px;max-width:62em}
+.nopii b{color:var(--sodium);font-weight:600}
+.type-personal{color:var(--muted)}
+.type-number{color:var(--teal)} .type-date{color:var(--sodium)} .type-category{color:var(--magenta)}
+
+.score{display:grid;grid-template-columns:150px minmax(160px,240px) 1fr;gap:0;align-items:center}
+.score > div{padding:10px 10px;border-bottom:1px solid var(--line)}
+.score .ctl{font:400 24px/1 var(--vt);letter-spacing:1px;color:var(--sodium)}
+.score .does{font-size:14px;color:var(--teal)}
+.score .does em{font-style:normal;color:var(--ink)}
+.score .hd{font:600 11px/1.2 var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+
+.player{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:start}
+.np{font:13px/1.6 var(--mono);color:var(--muted)}
+.np .title{font:400 40px/1 var(--vt);letter-spacing:1.5px;color:var(--sodium);margin:4px 0 8px}
+.np .meta{color:var(--ink)}
+.np dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0 0}
+.np dt{color:var(--muted)} .np dd{margin:0;color:var(--ink)}
+.vol{display:flex;gap:10px;align-items:center;font:12px var(--mono);color:var(--muted)}
+input[type=range]{accent-color:var(--sodium)}
+
+footer{padding:30px 0 50px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:30px}
+footer p{margin:0 0 6px}
+@media (max-width:860px){
+  .hero,.player{grid-template-columns:1fr}
+  .hero h1{font-size:50px}
+  .score{grid-template-columns:1fr}
+  .score .hd{display:none}
+  .score > div{border-bottom:0;padding:4px 0}
+  .score .does{border-bottom:1px solid var(--line);padding-bottom:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="brand/logo/logo-64.png" alt="">
+    <div><div class="name">SLOW TELEMETRY</div><div class="sub">play your data</div></div>
+    <nav><a href="https://www.youtube.com/@slowtelemetry" rel="noopener">Watch the stream</a></nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>YOUR DATA,<br>PLAYED AS LOFI</h1>
+      <p class="lede">Drop in a spreadsheet saved as CSV. The page works out what each column holds, then composes a lofi track from it, live, while you listen.</p>
+      <p class="small">It's the same music engine that plays the Slow Telemetry stream, where a retro TV turns live public data into lofi around the clock. Every note is synthesised by code in your browser. No samples, no stock tracks, no AI audio.</p>
+      <div class="privacy">● Your file stays on this computer. Nothing is uploaded or stored.</div>
+    </div>
+    <div class="set" id="set">
+      <div class="bezel"><div class="screen"><canvas id="tv" width="800" height="600" aria-label="A retro TV drawing your data as a line, with notes and a spectrum as the music plays" role="img"></canvas><div class="scan"></div><div class="glass"></div></div></div>
+      <div class="plate">SLOW TELEMETRY</div><div class="knobs"><i></i><i></i></div><div class="lamp"></div>
+    </div>
+  </div>
+
+  <section class="step" id="step1">
+    <h2><span class="n">1</span> Load a CSV</h2>
+    <p class="hint">Any table with a header row works: sales by day, step counts, a sensor log, survey answers. Up to 100,000 rows and 25 MB.</p>
+    <p class="pii nopii"><b>Please don't use personal information.</b> Before you load a file, remove any columns with names, email addresses, phone numbers, home addresses, ID numbers, or health or financial details about people. The music only needs numbers, dates and categories. Your file never leaves your browser, but data about people doesn't belong here.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values">
+      <div><b>DROP A CSV HERE</b><span>or click to choose a file</span></div>
+    </label>
+    <div class="row-actions">
+      <button type="button" id="sample">Try a made-up example</button>
+      <span class="status" id="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section class="step" id="step2" hidden>
+    <h2><span class="n">2</span> Check the column types</h2>
+    <p class="hint">Here's what each column looks like to the page. If one is wrong, change it. Numbers and dates drive the music; categories can pick the key.</p>
+    <p class="pii" id="pii" role="status" hidden></p>
+    <div class="tscroll"><table>
+      <thead><tr><th>Column</th><th>Type</th><th>Examples</th><th>Why</th></tr></thead>
+      <tbody id="cols"></tbody>
+    </table></div>
+  </section>
+
+  <section class="step" id="step3" hidden>
+    <h2><span class="n">3</span> Choose what plays what</h2>
+    <p class="hint">We've made a first pass. Each musical part listens to one column. Changes take effect from the next track, so a song never shifts halfway through.</p>
+    <div class="score" id="score"></div>
+  </section>
+
+  <section class="step" id="step4" hidden>
+    <h2><span class="n">4</span> Listen</h2>
+    <div class="player">
+      <div class="np" id="np">
+        <div>NOW PLAYING</div>
+        <div class="title" id="npTitle">Ready when you are</div>
+        <div class="meta" id="npMeta">Press play. The TV above draws your data as it plays.</div>
+        <dl id="npDl"></dl>
+      </div>
+      <div>
+        <div class="row-actions" style="margin-top:0">
+          <button type="button" class="primary" id="play">▶ Play my data</button>
+          <button type="button" id="stop" disabled>■ Stop</button>
+        </div>
+        <div class="row-actions">
+          <label class="vol" for="vol">VOLUME <input type="range" id="vol" min="0" max="100" value="80"></label>
+          <label class="vol"><input type="checkbox" id="loop" checked> keep playing new tracks</label>
+        </div>
+        <p class="hint" style="margin-top:16px">Each track sweeps through your rows from first to last. Rows that stand out ring a soft bell as the line passes them. The same file always plays the same first song.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Slow Telemetry · lofi composed live by code, steered by data. <a href="https://www.youtube.com/@slowtelemetry" rel="noopener">@slowtelemetry</a> on YouTube and X.</p>
+    <p>Your CSV is read by JavaScript in this tab and is gone when you close it. The page has no server, no cookies, no storage and no analytics, and its security policy blocks it from sending data anywhere. Columns that look like personal information (emails, phone numbers, names, addresses and the like) are hidden and left out of the music. <a href="privacy.html">Privacy policy</a></p>
+  </footer>
+</div>
+
+<script src="tv/harmony.js"></script>
+<script src="tv/music.js"></script>
+<script src="play/csv.js"></script>
+<script src="play/play.js"></script>
+</body>
+</html>

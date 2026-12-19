@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Slow Telemetry</title>
+<meta name="description" content="Privacy policy for Slow Telemetry: the Play your data page, which reads your CSV only inside your browser, and the Slow Telemetry server, a private tool that manages the channel's own YouTube live broadcasts.">
+<link rel="icon" type="image/png" href="brand/logo/logo-64.png">
+<!-- Same lock-down as play.html: only the site's own files load, nothing is sent anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="play/fonts/fonts.css">
+<style>
+/* Tokens mirror design/tokens.css (--st-*), as in play.html. */
+:root{--room:#120f18;--room2:#1b1624;--ink:#ECE5D6;--muted:#9C968C;--sodium:#F2C744;--teal:#5FD3C6;--line:rgba(236,229,214,.12);
+  --mono:"Martian Mono",ui-monospace,monospace;--vt:"VT323",ui-monospace,monospace;--sans:"Instrument Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+html{background:#07060a}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.6 var(--sans);background:linear-gradient(180deg,var(--room2),var(--room) 60%,#0c0a10)}
+a{color:var(--teal)}
+a:focus-visible{outline:2px solid var(--sodium);outline-offset:3px}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;gap:14px;padding:22px 0;flex-wrap:wrap}
+header img{width:44px;height:44px}
+header .name{font:28px/1 var(--vt);letter-spacing:2px;color:var(--sodium)}
+header nav{margin-left:auto;font:13px var(--mono);display:flex;gap:16px}
+h1{font:400 56px/0.95 var(--vt);letter-spacing:2px;color:var(--sodium);margin:24px 0 10px}
+h2{font:400 32px/1.05 var(--vt);letter-spacing:1.5px;margin:40px 0 8px}
+p,li{max-width:62ch}
+.updated{font:12px/1.4 var(--mono);color:var(--muted);margin:0 0 20px}
+.lede{font-size:19px}
+ul{padding-left:20px}
+li{margin-bottom:10px}
+li b{color:var(--ink)}
+li,section p{color:#d6cfc1}
+footer{padding:30px 0 50px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:48px}
+@media (max-width:600px){h1{font-size:44px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="brand/logo/logo-64.png" alt="">
+    <div class="name">SLOW TELEMETRY</div>
+    <nav><a href="./">Play your data</a><a href="https://www.youtube.com/@slowtelemetry" rel="noopener">Watch the stream</a></nav>
+  </header>
+
+  <main>
+    <h1>PRIVACY</h1>
+    <p class="updated">Last updated December 19, 2026</p>
+    <p class="lede">Slow Telemetry is a 24/7 YouTube live stream: a retro TV in a dark room playing lofi made from live public data. This policy covers the two things Slow Telemetry runs: the Play your data page on this site, and the Slow Telemetry server that keeps the stream on air.</p>
+
+    <section>
+      <h2>Play your data</h2>
+      <ul>
+        <li><b>Your file stays in your browser.</b> The page reads your CSV inside your browser tab and composes the music there. Nothing is uploaded, and there is no server that could receive it.</li>
+        <li><b>Nothing is kept.</b> Your data is gone when you close or reload the tab. The page uses no accounts, cookies, local storage or analytics.</li>
+        <li><b>Nothing can be sent.</b> The page's security policy lets it load only its own files and blocks every outgoing connection, so it can't send your data anywhere. Fonts are served from this site, not from a third party.</li>
+        <li><b>Personal information is left out.</b> Columns that look like personal information, such as emails, phone numbers, names or addresses, are hidden and left out of the music. That check is a best guess, so please remove data about people before you load a file.</li>
+        <li><b>The site's host.</b> This site is hosted on GitHub Pages. Like any web host, GitHub may log visitors' IP addresses for security. See GitHub's own privacy statement for details.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Slow Telemetry server</h2>
+      <p>Slow Telemetry server is a private tool used only by the channel's owner. It runs on the stream's own server and uses YouTube API Services (the YouTube Data API) to start a new live broadcast on the Slow Telemetry channel about every 12 hours, copying the previous broadcast's title, description and settings, so that each broadcast is kept as a replay. It is not offered to anyone else.</p>
+      <ul>
+        <li><b>What it accesses.</b> Only the Slow Telemetry YouTube channel, with the owner's permission. It reads the channel's live streams and broadcasts, and creates, updates and ends broadcasts on that channel.</li>
+        <li><b>What it keeps.</b> Only the sign-in token for the channel, stored on the stream server and readable only by the server's administrator and the streaming service. It does not collect, store or share data about viewers or any other person. Nothing is sold or shared with third parties.</li>
+        <li><b>Removing access.</b> The owner can withdraw the tool's access at any time from the permissions page of their Google Account.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Contact</h2>
+      <p>Questions about this policy: <a href="mailto:slowtelemetry@pm.me">slowtelemetry@pm.me</a></p>
+    </section>
+  </main>
+
+  <footer>Slow Telemetry · lofi composed live by code, steered by data. Not affiliated with any of the agencies whose public data it plays.</footer>
+</div>
+</body>
+</html>
