@@ -100,14 +100,14 @@ footer p{margin:0 0 6px;max-width:none}
         <thead><tr><th>Source</th><th>What we read</th></tr></thead>
         <tbody>
           <tr><td>National Weather Service</td><td>Temperature, sky, wind speed and direction at 61 city weather stations</td></tr>
-          <tr><td>NOAA Space Weather Prediction Center</td><td>Solar wind speed and density, the planetary Kp index, and the aurora forecast</td></tr>
+          <tr><td>NOAA Space Weather Prediction Center</td><td>Solar wind speed and density, the planetary Kp index, the aurora forecast, the sun's X-rays and flares from the GOES satellites, and the daily sunspot number</td></tr>
           <tr><td>NOAA tides and buoys</td><td>Water levels at 22 tide gauges, and waves and water temperature at ocean buoys</td></tr>
           <tr><td>NOAA radar and lightning</td><td>The national radar mosaic for the last two hours, and lightning flashes near each city from the GOES weather satellites</td></tr>
           <tr><td>USGS</td><td>Earthquakes from the past hours, and a river gauge</td></tr>
-          <tr><td>NASA</td><td>The space station's published orbit, for the night sky channel</td></tr>
+          <tr><td>NASA</td><td>The newest picture of the sun from the Solar Dynamics Observatory, for the space weather channel, and the space station's published orbit, for the night sky channel</td></tr>
         </tbody>
       </table></div>
-      <p>The sun and moon aren't fetched at all: the page works out their positions and the moon's phase from standard astronomy formulas, and labels them COMPUTED. Every other reading on screen says whether it is LIVE or CACHED, worked out from when its file was fetched. Nothing is invented. If a feed is missing, the screen says so and the music falls back to a gentle default.</p>
+      <p>The space weather channel shows the sun itself: the latest picture from NASA's Solar Dynamics Observatory, taken minutes earlier, labelled with the time it was taken. Where the sun and moon sit in tonight's sky, and the moon's phase, aren't fetched: the page works them out from standard astronomy formulas, and labels them COMPUTED. Every other reading on screen says whether it is LIVE or CACHED, worked out from when its file was fetched. Nothing is invented. If a feed is missing, the screen says so and the music falls back to a gentle default.</p>
       <p>Earthquakes, wind and storms are shown calmly, as a record of what happened, never as warnings or alerts. Slow Telemetry is something to leave on, not a weather or safety service.</p>
     </section>
 
@@ -224,7 +224,7 @@ h: 'X-x-X-x-X-x-X-x-'</code></pre>
           <tr><td>CH 09 · Radar</td><td>A pixel map of the US with the last two hours of radar looping over it.</td></tr>
           <tr><td>CH 05 · Surf report</td><td>A pixel beach whose waves follow a real buoy: a set rolls in once per wave period, as tall as the measured waves.</td></tr>
           <tr><td>CH 08 · Field station</td><td>A harbour pier where the water rises and falls with the nearest tide gauge, a seismograph drum with one spike per earthquake, and a windsock that follows the city's wind.</td></tr>
-          <tr><td>CH 11 · Space weather</td><td>Solar wind speed and density, and the Kp index as a nine-step bar.</td></tr>
+          <tr><td>CH 11 · Space weather</td><td>The sun as NASA's Solar Dynamics Observatory sees it now, with its X-rays over the past six hours, the biggest flare of the past day and the sunspot number. Below it, the solar wind's speed and density and the Kp index as a nine-step bar.</td></tr>
           <tr><td>CH 12 · Aurora</td><td>A northern lake under aurora curtains, as bright as NOAA's forecast.</td></tr>
           <tr><td>CH 13 · Sky tonight</td><td>The night sky over the song's city: the moon in its real place and phase, sunset and sunrise, and the next space station pass you could see from there.</td></tr>
           <tr><td>CH 00 · Station ID</td><td>The ident and the credits, between laps.</td></tr>
@@ -266,7 +266,7 @@ h: 'X-x-X-x-X-x-X-x-'</code></pre>
         <li><b>Calm by design.</b> Motion and sound stay gentle enough to leave on for hours, and nothing is presented as a warning or an alert.</li>
         <li><b>It never repeats.</b> Every song is composed once, for one city at one moment, and then it's gone.</li>
       </ul>
-      <p class="note">Data courtesy of the National Weather Service, NOAA, the U.S. Geological Survey and NASA. Slow Telemetry is not affiliated with or endorsed by any of these agencies. Fonts are VT323, Martian Mono and Instrument Sans, under the SIL Open Font License.</p>
+      <p class="note">Data courtesy of the National Weather Service, NOAA, the U.S. Geological Survey and NASA. Sun images courtesy of NASA/SDO and the AIA, EVE, and HMI science teams. Slow Telemetry is not affiliated with or endorsed by any of these agencies. Fonts are VT323, Martian Mono and Instrument Sans, under the SIL Open Font License.</p>
     </section>
   </main>
 
