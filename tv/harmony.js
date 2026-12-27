@@ -52,10 +52,37 @@
     // minor song's V or secondary dominant leans home without the leading tone and the out-of-key notes.
     m11q: [5, 10, 15, 19],
     sus9: [5, 10, 14, 19],
+    // Rooted minor chords: the upper voices state the root, third and fifth, even when the bass rests.
+    m: [0, 7, 12, 15],
+    m7r: [0, 7, 10, 15],
+    m9r: [0, 3, 7, 14],
+    // A suspended dominant without a ninth, for natural minor (G-C-F-D in C minor).
+    sus7: [5, 7, 10, 12],
   };
+  const ROOTED = new Set(['m', 'm7r', 'm9r']);
   // Chord types with a major third and a minor seventh (or the sus version): they pull, and must resolve.
-  const DOM = new Set(['13', '7b9', 'sus13', 'sus9']);
-  const MINOR_T = new Set(['m9', 'm7', 'm11', 'm7b5', 'm6', 'madd9', 'm11q']);
+  const DOM = new Set(['13', '7b9', 'sus13', 'sus9', 'sus7']);
+  const MINOR_T = new Set(['m9', 'm7', 'm11', 'm7b5', 'm6', 'madd9', 'm11q', 'm', 'm7r', 'm9r']);
+  // Each minor song keeps to one scale. Natural minor is the usual choice; Dorian is the brighter alternative.
+  const MINOR_SCALES = { aeolian: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10] };
+  let minorScale = 'aeolian', sectionName = 'A', jazzSong = false;
+  function fitsMinor(off, type, scale = minorScale) {
+    if (!VOICING[type]) return false;
+    const sc = MINOR_SCALES[scale] || MINOR_SCALES.aeolian;
+    return [0].concat(VOICING[type]).every((v) => sc.includes((((off + v) % 12) + 12) % 12));
+  }
+  function chooseScale(o) {
+    if (o.mood !== 'dark') return null;
+    if (o.scale && MINOR_SCALES[o.scale]) return o.scale;
+    const sky = o.sky == null ? 0.5 : o.sky;
+    const p = o.rain ? 0.1 : sky > 0.8 ? 0.4 : 0.25;
+    // Mix the draw: some seeded generators start small seeds with very small first values.
+    let x = Math.floor(o.r() * 4294967296) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
+    x = (x ^ (x >>> 16)) >>> 0;
+    return x / 4294967296 < p ? 'dorian' : 'aeolian';
+  }
 
   // The 19 hand-written progressions from PR 4, kept as a fallback if the generator ever fails its own checks.
   const SEEDS = [
@@ -85,12 +112,12 @@
   // weights), tag (dia diatonic, bor borrowed, lyd lydian, dor dorian, sub tritone substitute), label.
   const MAJOR = {
     I: { off: 0, fn: 'T', types: { maj9: 3, '69': 2, 'maj7#11': 0.3 }, tag: 'dia', label: 'I' },
-    iii: { off: 4, fn: 'T', types: { m7: 1 }, tag: 'dia', label: 'iii' },
-    vi: { off: 9, fn: 'T', types: { m9: 3, m11: 1 }, tag: 'dia', label: 'vi' },
-    ii: { off: 2, fn: 'P', types: { m9: 2, m11: 2 }, tag: 'dia', label: 'ii' },
+    iii: { off: 4, fn: 'T', types: { m7r: 2, m: 1 }, tag: 'dia', label: 'iii' },
+    vi: { off: 9, fn: 'T', types: { m7r: 3, m9r: 2, m9: 0.5 }, tag: 'dia', label: 'vi' },
+    ii: { off: 2, fn: 'P', types: { m7r: 3, m9r: 2, m9: 0.5 }, tag: 'dia', label: 'ii' },
     IV: { off: 5, fn: 'P', types: { maj9: 3, 'maj7#11': 1, '69': 1 }, tag: 'dia', label: 'IV' },
     V: { off: 7, fn: 'D', types: { '13': 3, sus13: 2 }, tag: 'dia', label: 'V7' },
-    iv: { off: 5, fn: 'P', types: { m9: 2, m6: 2 }, tag: 'bor', label: 'iv' },
+    iv: { off: 5, fn: 'P', types: { m9r: 2, m7r: 2 }, tag: 'bor', label: 'iv' },
     bVI: { off: 8, fn: 'P', types: { 'maj7#11': 2, maj9: 1 }, tag: 'bor', label: '♭VI' },
     iio: { off: 2, fn: 'P', types: { m7b5: 1 }, tag: 'bor', label: 'iiø' },
     bVII: { off: 10, fn: 'D', types: { '13': 2, sus13: 1 }, tag: 'bor', label: '♭VII7' },
@@ -98,18 +125,18 @@
     bII: { off: 1, fn: 'D', types: { 'maj7#11': 2, '13': 1 }, tag: 'sub', label: '♭II' },
     II: { off: 2, fn: 'T', types: { '69': 1 }, tag: 'lyd', label: 'II' },
   };
-  // Minor is soft lofi minor (Dec 18): quartal m11 and m9 on the minor chords, 6/9 and maj9 on the major ones,
-  // a sus9 for V (no leading tone, no flat nine), no m6 on the tonic, and the dorian IV7 as a regular colour.
+  // Minor is soft lofi minor: rooted triads, sevenths and added ninths at home, with quartal m11 and m9
+  // as occasional colours. Each song uses either natural minor or Dorian throughout.
   const MINOR = {
-    i: { off: 0, fn: 'T', types: { m11q: 3, m9: 2, m11: 1 }, tag: 'dia', label: 'i' },
-    bIII: { off: 3, fn: 'T', types: { maj9: 2, '69': 2 }, tag: 'dia', label: '♭III' },
-    iv: { off: 5, fn: 'P', types: { m9: 2, m11q: 2, m11: 1 }, tag: 'dia', label: 'iv' },
-    bVI: { off: 8, fn: 'P', types: { maj9: 3, '69': 2, 'maj7#11': 0.4 }, tag: 'dia', label: '♭VI' },
+    i: { off: 0, fn: 'T', types: { m9r: 3, m7r: 3, m: 1, m11q: 0.35, m9: 0.35 }, tag: 'dia', label: 'i' },
+    bIII: { off: 3, fn: 'T', types: { maj9: 2, '69': 2, add9: 1 }, tag: 'dia', label: '♭III' },
+    iv: { off: 5, fn: 'P', types: { m7r: 3, m9r: 2, m9: 0.5, m11q: 0.5 }, tag: 'dia', label: 'iv' },
+    bVI: { off: 8, fn: 'P', types: { maj9: 3, '69': 2 }, tag: 'dia', label: '♭VI' },
     iio: { off: 2, fn: 'P', types: { m7b5: 1 }, tag: 'dia', label: 'iiø' },
-    v: { off: 7, fn: 'D', types: { m11q: 1.5, m9: 1, m7: 1 }, tag: 'dia', label: 'v' },
-    bVII: { off: 10, fn: 'D', types: { sus13: 2, '13': 1, maj9: 1 }, tag: 'dia', label: '♭VII' },
-    V: { off: 7, fn: 'D', types: { sus9: 1 }, tag: 'bor', label: 'V7sus' },
-    IV: { off: 5, fn: 'P', types: { '13': 1 }, tag: 'dor', label: 'IV7' },
+    v: { off: 7, fn: 'D', types: { m7r: 2, m: 1, m11q: 0.5, m9: 0.5 }, tag: 'dia', label: 'v' },
+    bVII: { off: 10, fn: 'D', types: { sus13: 2, '13': 0.5, maj9: 1, add9: 2 }, tag: 'dia', label: '♭VII' },
+    V: { off: 7, fn: 'D', types: { sus7: 1, sus9: 1 }, tag: 'bor', label: 'V7sus' },
+    IV: { off: 5, fn: 'P', types: { add9: 2, '69': 2, '13': 0.5 }, tag: 'dor', label: 'IV' },
     bII: { off: 1, fn: 'P', types: { 'maj7#11': 1 }, tag: 'sub', label: '♭II' },
   };
   // Good next chords, weighted: functional motion (T -> P -> D -> T), plagal returns, deceptive moves,
@@ -121,7 +148,7 @@
       vi: { ii: 3, IV: 2, iii: 0.6, V: 0.8, iv: 0.5 },
       ii: { V: 4, bII: 1.2, iii: 0.7 },
       IV: { V: 2, iii: 2, ii: 0.8, iv: 1.5, I: 1.5, bVII: 1, bVI: 0.4 },
-      iv: { I: 2, bVII: 2, V: 1 },
+      iv: { I: 3, IV: 1 },
       bVI: { bVII: 2.5, V: 1, I: 1, iv: 0.5 },
       iio: { V: 3, bII: 1 },
       V: { I: 5, vi: 1, bVI: 0.4 },
@@ -143,6 +170,16 @@
       bVII: { i: 3, bIII: 1.5, bVI: 1.5 },
     },
   };
+  // Dorian has a major IV and no flat VI; its other chords stay within the same seven notes.
+  const DORIAN_NEXT = {
+    i: { bIII: 2.5, IV: 3, v: 1.4, bVII: 2, V: 0.6 },
+    bIII: { IV: 2.5, bVII: 1.5, v: 1 },
+    IV: { i: 4, bVII: 1.2, v: 0.6, bIII: 0.5 },
+    v: { i: 3, bIII: 0.8 },
+    bVII: { i: 3, bIII: 1.5 },
+    V: { i: 5 },
+  };
+  function transitions(mood) { return mood === 'dark' && minorScale === 'dorian' ? DORIAN_NEXT : NEXT[mood]; }
   const TONIC = { bright: 'I', dark: 'i' };
   // Where a B section may start: away from home.
   const B_START = { bright: { IV: 3, vi: 2, ii: 1.5, iii: 1, bVI: 1, iv: 0.6 }, dark: { bVI: 3, iv: 2.5, bIII: 2, bVII: 0.8 } };
@@ -186,6 +223,8 @@
     const clear = Math.max(0, (sky - 0.8) / 0.2);
     if (grey > 0) { for (const k of ['iv', 'bVI', 'bVII', 'iio', 'bII', 'bIII']) w[k] = 1 + 1.2 * grey; w.II = 1 - 0.8 * grey; }
     if (clear > 0) { w.II = (w.II || 1) * (1 + 2.5 * clear); w.IV = 1 + 0.4 * clear; for (const k of ['iv', 'bVI', 'iio']) w[k] = (w[k] || 1) * (1 - 0.5 * clear); }
+    if (o.mood === 'bright' && grey > 0) w.iv = 1 - 0.5 * grey; // rain: fewer borrowed minor iv chords in major
+    if (o.mood === 'dark' && clear > 0) { w.bIII = 1 + 1.2 * clear; w.bVI = 1 + 0.4 * clear; }
     return { w, grey, clear };
   }
 
@@ -197,8 +236,8 @@
   function canMove(mood, a, b) {
     if (a.sec) return b.off === mod12(a.off + 5) && !b.relii;
     if (a.relii) return (b.sec && b.off === mod12(a.off + 5)) || (b.id === 'V' && a.off === mod12(b.off + 7));
-    if (b.sec || b.relii) return !pulls(mood, a);
-    const t = NEXT[mood][a.id];
+    if (b.sec || b.relii) return !pulls(mood, a) && !(mood === 'bright' && a.id === 'iv');
+    const t = transitions(mood)[a.id];
     return !!(t && t[b.id]);
   }
   function pulls(mood, c) { return c.sec || c.relii || chordOf(mood, c.id) && chordOf(mood, c.id).fn === 'D'; }
@@ -206,7 +245,7 @@
   // One loop of len4 bars (4 or 8), starting on `first`, ending on a chord that leads back to it.
   function walk(mood, first, rhythm, r, W) {
     const N = rhythm.length;
-    const T = NEXT[mood];
+    const T = transitions(mood);
     for (let attempt = 0; attempt < 40; attempt++) {
       const ids = [first];
       let ok = true;
@@ -234,14 +273,30 @@
   function typeFor(mood, id, next, r, S, Wx, styleName) {
     const c = chordOf(mood, id);
     const tw = Object.assign({}, c.types);
-    // A dominant-sounding bVII only where it resolves (to i or bIII); before bVI (the Andalusian step down) it is a plain maj9.
-    if (mood === 'dark' && id === 'bVII') { if (next === 'bVI' || next === 'iv') { delete tw['13']; delete tw.sus13; } else delete tw.maj9; }
-    if (Wx.clear > 0 && (id === 'I' || id === 'IV')) tw['maj7#11'] = (tw['maj7#11'] || 0) + 3 * Wx.clear;
-    if (Wx.grey > 0 && id === 'i') tw.m9 = (tw.m9 || 0) + 1.5 * Wx.grey; // rain: the darker, rounder m9 (was m6, too sharp)
+    // A dominant-sounding bVII only where it resolves (to i or bIII).
+    if (mood === 'dark' && id === 'bVII') { if (next === 'bVI' || next === 'iv') { delete tw['13']; delete tw.sus13; } }
+    if (mood === 'bright' && Wx.clear > 0 && (id === 'I' || id === 'IV')) tw['maj7#11'] = (tw['maj7#11'] || 0) + 3 * Wx.clear;
+    if (Wx.grey > 0 && id === 'i') tw.m7r = (tw.m7r || 0) + 1.5 * Wx.grey; // rain: the darker, rounder rooted m7
     if (S.sleep && tw.sus13) { tw.sus13 *= 3; if (tw['13']) tw['13'] *= 0.3; if (tw['7b9']) tw['7b9'] = 0; }
+    if (mood === 'dark') {
+      // Keep extended colours for the B section; the A section stays close to home.
+      if (sectionName === 'A' && (id === 'i' || id === 'iv' || id === 'v')) { delete tw.m11q; delete tw.m9; delete tw.m11; }
+      else if (sectionName === 'B' && (id === 'i' || id === 'iv')) { tw.m11q = 1.5; tw.m9 = 1.5; }
+      for (const k of Object.keys(tw)) if (!fitsMinor(c.off, k)) delete tw[k];
+    } else if (jazzSong && ['ii', 'vi'].includes(id)) {
+      tw.m9 = (tw.m9 || 0) + 2;
+    } else if (jazzSong && id === 'iv') {
+      tw.m9 = 1;
+    }
     let t = wpick(tw, r);
     // Synthwave: plainer, triad-like add9 chords most of the time.
-    if (S.plain && r() < 0.65) { if (t === 'maj9' || t === '69') t = 'add9'; else if (t === 'm9' || t === 'm11') t = 'madd9'; }
+    if (S.plain && r() < 0.65) {
+      if (t === 'maj9' || t === '69') t = 'add9';
+      else if (t === 'm9' || t === 'm11' || t === 'm7r') {
+        const ninthFits = mood === 'dark' ? fitsMinor(c.off, 'm9r') : [0, 2, 4, 5, 7, 9, 11].concat(id === 'iv' ? [3, 8] : []).includes(mod12(c.off + 2));
+        if (ninthFits) t = 'm9r';
+      }
+    }
     return t;
   }
 
@@ -253,7 +308,7 @@
     // Tritone substitute: V7 -> I becomes bII7 -> I.
     for (let i = 0; i < n; i++) {
       const c = chords[i], nx = chords[(i + 1) % n];
-      if (c.id === 'V' && nx.id === TONIC[mood] && r() < S.tt * (mood === 'dark' ? 0.25 : 1)) Object.assign(c, { id: 'bII', off: 1, label: '♭II7', forceType: '13' });
+      if (c.id === 'V' && nx.id === TONIC[mood] && mood !== 'dark' && r() < S.tt) Object.assign(c, { id: 'bII', off: 1, label: '♭II7', forceType: '13' });
     }
     // Secondary dominant: a chord (not the first, not after a pulling chord) becomes V7 of the next one.
     const SEC_TARGETS = mood === 'bright' ? ['ii', 'iii', 'IV', 'V', 'vi'] : ['iv', 'bVI', 'bIII'];
@@ -261,10 +316,12 @@
       const c = chords[i], nx = chords[(i + 1) % n], pv = chords[i - 1];
       if (!SEC_TARGETS.includes(nx.id) || pulls(mood, pv) || c.sec || (i + 1) % n === 0 && nx.id === TONIC[mood]) continue;
       if (chordOf(mood, c.id).fn === 'D') continue;
+      if (mood === 'bright' && pv.id === 'iv') continue;
       if (r() < S.sec * (mood === 'dark' ? 0.25 : 0.6)) {
         const off = mod12(nx.off + 7);
         const minorTarget = ['ii', 'iii', 'vi', 'iv'].includes(nx.id);
-        Object.assign(c, { id: 'sec', sec: true, off, label: `V7/${chordOf(mood, nx.id).label.replace(/7$/, '')}`, forceType: mood === 'dark' ? 'sus9' : minorTarget && r() < 0.6 ? '7b9' : '13' });
+        const secType = mood === 'dark' ? (fitsMinor(off, 'sus9') ? 'sus9' : 'sus7') : minorTarget && r() < 0.6 ? '7b9' : '13';
+        if (mood !== 'dark' || fitsMinor(off, secType)) Object.assign(c, { id: 'sec', sec: true, off, label: `V7/${chordOf(mood, nx.id).label.replace(/7$/, '')}`, forceType: secType });
       }
     }
     // ii-V split: a one-bar dominant (or two-bar one) shares its time with its own ii. Not in 3/4 (no half bars).
@@ -273,14 +330,17 @@
       const isDomV = c.id === 'V' || c.sec;
       if (!isDomV || chords.length >= 7) continue;
       const pv = chords[(i - 1 + chords.length) % chords.length];
-      if (i === 0 || pulls(mood, pv)) continue;
+      if (i === 0 || pulls(mood, pv) || (mood === 'bright' && pv.id === 'iv')) continue;
       const half = c.halves / 2;
       if (c.halves < 2 || (meter === '3/4' && half % 2)) continue;
       if (![0, 2, 3, 4, 5, 7, 8, 9, 10, 11].includes(mod12(c.off + 7))) continue; // its ii would sit outside the key
       if (r() >= S.split) continue;
       // In a minor song the ii of a ii-V is a plain dorian m7, not half-diminished (softer, Dec 18).
       const tgtMinor = mood !== 'dark' && (c.sec ? c.forceType === '7b9' : false);
-      const ii = { id: 'relii', relii: true, off: mod12(c.off + 7), halves: half, label: c.sec ? `ii/${c.label.slice(3)}` : (tgtMinor ? 'iiø' : 'ii'), forceType: mood === 'dark' ? 'm7' : tgtMinor ? 'm7b5' : 'm9' };
+      const iiOff = mod12(c.off + 7);
+      const iiType = mood === 'dark' ? 'm7r' : tgtMinor ? 'm7b5' : jazzSong ? 'm9' : 'm7r';
+      if (mood === 'dark' && !fitsMinor(iiOff, iiType)) continue;
+      const ii = { id: 'relii', relii: true, off: iiOff, halves: half, label: c.sec ? `ii/${c.label.slice(3)}` : (tgtMinor ? 'iiø' : 'ii'), forceType: iiType };
       c.halves = half;
       chords.splice(i, 0, ii);
       i++;
@@ -299,10 +359,20 @@
     const W = Object.assign({}, S.w);
     for (const k in Wx.w) W[k] = (W[k] == null ? 1 : W[k]) * Wx.w[k];
     if (mood === 'bright') W.II = (W.II == null ? 1 : W.II) * (Wx.clear > 0 ? 1 : 0.35);
+    sectionName = which;
+    if (mood === 'dark') {
+      W.iio = 0; W.bII = 0;
+      if (minorScale === 'aeolian') W.IV = 0;
+      if (which === 'A') {
+        // The A section stays with the core minor chords; other colours mostly wait for B.
+        for (const k of ['v', 'V']) W[k] = (W[k] == null ? 1 : W[k]) * 0.5;
+      }
+    }
     let first = TONIC[mood];
     if (which === 'B') {
       const bs = {};
-      for (const k in B_START[mood]) bs[k] = B_START[mood][k] * (W[k] == null ? 1 : W[k]);
+      const starts = mood === 'dark' && minorScale === 'dorian' ? { IV: 3, bIII: 2, bVII: 1 } : B_START[mood];
+      for (const k in starts) bs[k] = starts[k] * (W[k] == null ? 1 : W[k]);
       first = wpick(bs, r) || first;
     }
     // Sleep: two to four slow chords over 8 bars (4 bars when a short A2 needs the hook chords again at bar 5).
@@ -334,11 +404,11 @@
         let cur = prev, ok = true;
         for (let i = 0; i < restRh.length; i++) {
           const opts = {};
-          const T = NEXT[mood][cur.id] || {};
+          const TT = transitions(mood), T = TT[cur.id] || {};
           for (const k in T) {
             if (k === cur.id) continue;
             let w = T[k] * (W[k] == null ? 1 : W[k]);
-            if (i === restRh.length - 1 && !(NEXT[mood][k] && NEXT[mood][k][first])) w = 0;
+            if (i === restRh.length - 1 && !(TT[k] && TT[k][first])) w = 0;
             opts[k] = w;
           }
           if (cur.sec || cur.relii) { ok = false; break; }
@@ -366,10 +436,12 @@
   // A chord that can sit between prev and target: a table chord, else V7 of the target.
   function bridgeChord(mood, prev, target, r, S, Wx, halves) {
     const opts = {};
-    const T = NEXT[mood][prev.id];
+    const TT = transitions(mood), T = TT[prev.id];
     if (T && !prev.sec && !prev.relii) for (const k in T) {
       if (k === prev.id || k === target.id) continue;
-      if (NEXT[mood][k] && NEXT[mood][k][target.id]) opts[k] = T[k] * (chordOf(mood, k).fn === 'D' ? 2 : 1);
+      if (mood === 'dark' && (k === 'iio' || k === 'bII')) continue;
+      if (mood === 'dark' && !Object.keys(chordOf(mood, k).types).some((ty) => fitsMinor(chordOf(mood, k).off, ty))) continue;
+      if (TT[k] && TT[k][target.id]) opts[k] = T[k] * (chordOf(mood, k).fn === 'D' ? 2 : 1);
     }
     const k = wpick(opts, r);
     if (k) return { id: k, off: chordOf(mood, k).off, halves, label: chordOf(mood, k).label, type: typeFor(mood, k, target.id, r, S, Wx), bridge: true };
@@ -378,10 +450,12 @@
     if (off === prev.off) return null;
     if (target.id === 'V' || target.id === TONIC[mood]) {
       const v = chordOf(mood, 'V');
-      if (target.id === TONIC[mood]) return { id: 'V', off: 7, halves, label: v.label, type: mood === 'dark' ? 'sus9' : '13', bridge: true };
+      if (target.id === TONIC[mood]) return { id: 'V', off: 7, halves, label: v.label, type: mood === 'dark' ? 'sus7' : '13', bridge: true };
     }
     const minorT = MINOR_T.has(target.type);
-    return { id: 'sec', sec: true, off, halves, label: `V7/${target.label.replace(/7$/, '')}`, type: mood === 'dark' ? 'sus9' : minorT ? '7b9' : '13', bridge: true };
+    const type = mood === 'dark' ? (fitsMinor(off, 'sus9') ? 'sus9' : 'sus7') : minorT ? '7b9' : '13';
+    if (mood === 'dark' && !fitsMinor(off, type)) return null;
+    return { id: 'sec', sec: true, off, halves, label: `V7/${target.label.replace(/7$/, '')}`, type, bridge: true };
   }
 
   // ---------- voicing and voice leading ----------
@@ -402,6 +476,12 @@
       if (!seen.has(k)) { seen.add(k); out.push(n); }
     };
     for (let base = 36; base <= 72; base += 12) add(iv.map((v) => base + rootPc + v));
+    // Additional open voicings keep the root, third and fifth while giving the voices room to move smoothly.
+    const open = { m: [[0, 3, 7, 12], [0, 3, 12, 19]], m7r: [[0, 3, 7, 10], [0, 10, 15, 19]], m9r: [[0, 7, 15, 26]] }[c.type] || [];
+    for (const o of open) {
+      if (o.some((v) => !pcs.includes(mod12(rootPc + v)))) continue;
+      for (let base = 36; base <= 72; base += 12) add(o.map((v) => base + rootPc + v));
+    }
     for (let k = 0; k < pcs.length; k++) {
       for (let low = 50; low <= 64; low++) {
         if (mod12(low) !== pcs[k]) continue;
@@ -417,8 +497,9 @@
   const motion = (a, b) => {
     if (!a || !b || a.length !== b.length) return { cost: a && b ? Math.abs(a[a.length - 1] - b[b.length - 1]) + 4 : 0, leap: 0 };
     let cost = 0, leap = 0;
-    for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); cost += d; leap = Math.max(leap, d); }
-    return { cost: cost + (leap > 5 ? 20 * (leap - 5) : 0) + Math.abs(a[a.length - 1] - b[b.length - 1]) * 0.5, leap };
+    let held = 0;
+    for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); cost += d; leap = Math.max(leap, d); if (d === 0) held++; }
+    return { cost: cost + (leap > 5 ? 20 * (leap - 5) : 0) + Math.abs(a[a.length - 1] - b[b.length - 1]) * 0.5 - 0.3 * held, leap };
   };
   const centre = (n) => Math.abs(n.reduce((a, x) => a + x, 0) / n.length - 65) * 0.2;
   // Voice a loop as a circle: try each voicing of the first chord, lead every chord to the nearest next, and
@@ -454,6 +535,8 @@
   //      A, B, name, colour, rhythm, sigs }.
   function song(o) {
     softVoicing = o.mood === 'dark';
+    minorScale = chooseScale(o) || 'aeolian';
+    jazzSong = o.style === 'jazz';
     const r = o.r, S = STYLE[o.style] || STYLE.hiphop, Wx = weatherWeights(o);
     const b = o.breeze == null ? 0.3 : o.breeze;
     // Wind sets the harmonic rhythm: still air holds chords for two bars, a breeze changes every bar,
@@ -471,6 +554,22 @@
       if (bb && A && sig(bb) !== sig(A) && (!o.avoid || !o.avoid.includes(sig(bb)) || tries > 20)) B = bb;
     }
     if (!A || !B) return null;
+    if (o.mood === 'dark') {
+      // Every return to A starts on a rooted minor chord. Keep suspended dominants for phrase endings.
+      for (const L of [A, B]) {
+        L.chords.forEach((c, i) => {
+          const nx = L.chords[(i + 1) % L.chords.length];
+          if (L === A && c.id === 'i' && !ROOTED.has(c.type)) c.type = 'm7r';
+          const phraseEnd = i === L.chords.length - 1;
+          if (!phraseEnd && c.id === 'bVII' && DOM.has(c.type)) c.type = 'add9';
+          if (!phraseEnd && c.id === 'IV' && c.type === '13') c.type = 'add9';
+          // After a tense chord, the chord that resolves it is a simple one.
+          const pv = L.chords[(i + L.chords.length - 1) % L.chords.length];
+          if (DOM.has(pv.type) && MINOR_T.has(c.type) && !ROOTED.has(c.type)) c.type = 'm7r';
+          if (c.id === 'bVII' && DOM.has(c.type) && nx.id !== 'i' && nx.id !== 'bIII') c.type = 'add9';
+        });
+      }
+    }
     voiceLoop(o.key, A.chords);
     voiceLoop(o.key, B.chords, A.chords[A.chords.length - 1].notes);
 
@@ -487,8 +586,12 @@
         }
         const prev = chords[chords.length - 1];
         const tonic = Object.assign({}, A.chords[0], { start: 0, halves: 8, label: A.chords[0].label, notes: A.chords[0].notes });
-        const T = NEXT[o.mood][prev.id];
-        if (T && T[TONIC[o.mood]] && !prev.sec && !prev.relii && chordOf(o.mood, prev.id).fn !== 'T') prev.halves += 4;
+        const T = transitions(o.mood)[prev.id];
+        if (o.mood === 'dark' && !prev.sec && !prev.relii && !pulls(o.mood, prev) && prev.off !== 7 && r() < 0.3) {
+          // An occasional suspended dominant prepares the final minor tonic.
+          const cad = { id: 'V', off: 7, start: 4, halves: 4, label: 'V7sus', type: 'sus7', bridge: true };
+          voiceBetween(o.key, cad, prev.notes, tonic.notes); chords.push(cad);
+        } else if (T && T[TONIC[o.mood]] && !prev.sec && !prev.relii && chordOf(o.mood, prev.id).fn !== 'T') prev.halves += 4;
         else {
           const cad = bridgeChord(o.mood, prev, tonic, r, S, Wx, 4);
           if (cad) { cad.start = 4; voiceBetween(o.key, cad, prev.notes, tonic.notes); chords.push(cad); } else prev.halves += 4;
@@ -527,7 +630,7 @@
       c.pcs = [rootPc].concat(VOICING[c.type].map((v) => mod12(rootPc + v)));
     }
     const colour = Wx.grey > 0.5 ? 'borrowed' : Wx.clear > 0.5 && o.mood === 'bright' ? 'lydian' : 'plain';
-    return { parts, A, B, name: `${roman(A)} / ${roman(B)}`, colour, rhythm: rhName, sigs: [sig(A), sig(B)] };
+    return { parts, A, B, name: `${roman(A)} / ${roman(B)}`, colour, rhythm: rhName, sigs: [sig(A), sig(B)], scale: o.mood === 'dark' ? minorScale : 'major' };
   }
   // A cadence into a section that starts at home must be a real one (a dominant, plagal or modal return).
   function cadenceOK(mood, a, b) {
@@ -545,10 +648,20 @@
   // Fallback: one of the old hand-written progressions for each part, as a song in the same shape.
   function seedSong(o) {
     softVoicing = o.mood === 'dark';
-    const r = o.r, pool = SEEDS.filter((x) => x.mood === o.mood), S = STYLE[o.style] || STYLE.hiphop;
-    const pa = pool[Math.floor(r() * pool.length)];
-    let pb = pool[Math.floor(r() * pool.length)]; if (pb === pa) pb = pool[(pool.indexOf(pa) + 1) % pool.length];
-    const mk = (p) => ({ chords: p.ch.map(([off, type]) => ({ id: 'seed', off, type, halves: p.bars * 2 * (S.sleep ? 2 : 1), label: LABEL_OF_OFF[o.mood][off] || String(off) })) });
+    minorScale = chooseScale(o) || 'aeolian';
+    const r = o.r, S = STYLE[o.style] || STYLE.hiphop;
+    const pool = SEEDS.filter((x) => x.mood === o.mood && (o.mood !== 'dark' || x.ch.every(([off, type]) => fitsMinor(off, type))));
+    const fallback = minorScale === 'dorian'
+      ? [{ name: 'dorian porch', ch: [[0, 'm7r'], [5, 'add9']] }, { name: 'dorian light', ch: [[3, 'add9'], [5, '69'], [0, 'm'], [10, 'add9']] }]
+      : [];
+    const choices = pool.length ? pool : fallback;
+    const pa = choices[Math.floor(r() * choices.length)];
+    let pb = choices[Math.floor(r() * choices.length)]; if (pb === pa) pb = choices[(choices.indexOf(pa) + 1) % choices.length];
+    const mk = (p) => ({ chords: p.ch.map(([off, type], i) => {
+      let t = type;
+      if (o.mood === 'dark' && off === 0 && (i === 0 || !ROOTED.has(t))) t = 'm7r';
+      return { id: 'seed', off, type: t, halves: p.bars * 2 * (S.sleep ? 2 : 1), label: LABEL_OF_OFF[o.mood][off] || String(off) };
+    }) });
     const A = mk(pa), B = mk(pb);
     voiceLoop(o.key, A.chords); voiceLoop(o.key, B.chords);
     const parts = o.plan.map(([name, bars]) => {
@@ -558,7 +671,7 @@
       for (const c of chords) { c.rootPc = mod12(o.key + c.off); c.pcs = [c.rootPc].concat(VOICING[c.type].map((v) => mod12(c.rootPc + v))); }
       return { name, bars, chords };
     });
-    return { parts, A, B, name: `${pa.name} / ${pb.name}`, colour: 'plain', rhythm: 'seed', sigs: [], seed: true };
+    return { parts, A, B, name: `${pa.name} / ${pb.name}`, colour: 'plain', rhythm: 'seed', sigs: [], seed: true, scale: o.mood === 'dark' ? minorScale : 'major' };
   }
 
   // ---------- an independent check of the rules ----------
@@ -622,15 +735,43 @@
     for (const c of all) {
       if (!ROOTS[mood].includes(c.off) && !SCALE[mood].includes(c.off) && !DOM.has(c.type)) probs.push(`root outside the key (${c.off})`);
       if (!VOICING[c.type]) probs.push(`unknown type ${c.type}`);
+      if (mood === 'dark') {
+        const scale = s.scale || 'aeolian';
+        const allowed = scale === 'dorian' ? [0, 2, 3, 5, 7, 9, 10] : [0, 2, 3, 5, 7, 8, 10];
+        const outside = c.pcs.concat(c.notes || []).map((p) => mod12(p - key)).filter((p) => !allowed.includes(p));
+        if (outside.length) probs.push(`chord note outside ${scale} (${c.label} ${c.type}: ${[...new Set(outside)].join(',')})`);
+        if (c.off === 0 && c.id !== 'seed' && c.part !== 'B' && !ROOTED.has(c.type) && c.start === 0) probs.push('opening tonic is not rooted');
+      } else if (VOICING[c.type]) {
+        // Major: diatonic notes, plus the notes that this chord's own borrowed or secondary function allows.
+        const allowed = new Set([0, 2, 4, 5, 7, 9, 11]);
+        const extra = {
+          iv: [3, 8], bVI: [1, 3, 8, 10], bVII: [3, 8, 10], bIII: [3, 8, 10], iio: [8],
+          bII: [1, 3, 8, 10], II: [6],
+        }[c.id];
+        if (extra) extra.forEach((v) => allowed.add(v));
+        if ((c.id === 'I' || c.id === 'IV') && c.type === 'maj7#11') allowed.add(mod12(c.off + 6));
+        if (c.sec) {
+          // A secondary dominant may add its own third, seventh and extensions.
+          for (const v of (c.type === '7b9' ? [0, 4, 10, 1, 8] : [0, 4, 10, 2, 9])) allowed.add(mod12(c.off + v));
+        }
+        if (c.relii) {
+          const related = { m7b5: [0, 3, 6, 10, 2], m9: [0, 3, 7, 10, 2], m7r: [0, 3, 7, 10], m9r: [0, 3, 7, 2] }[c.type] || [];
+          related.forEach((v) => allowed.add(mod12(c.off + v)));
+        }
+        const outside = c.pcs.concat(c.notes || []).map((p) => mod12(p - key)).filter((p) => !allowed.has(p));
+        if (outside.length) probs.push(`chord note outside major (${c.label} ${c.type}: ${[...new Set(outside)].join(',')})`);
+      }
       // No b9 against the bass root, except in a 7b9 chord.
       if (c.type !== '7b9' && c.pcs.slice(1).includes(mod12(c.rootPc + 1))) probs.push(`b9 against the root (${c.type})`);
       const n = c.notes;
+      if (ROOTED.has(c.type) && ![0, 3, 7].every((v) => n.some((x) => mod12(x - c.rootPc) === v))) probs.push(`rooted minor chord missing its root, third or fifth (${c.type})`);
       for (let i = 1; i < n.length; i++) if (n[i] - n[i - 1] === 1) probs.push(`semitone rub inside a voicing (${c.type})`);
       if (n[0] < 50 || n[n.length - 1] > 79) probs.push('voicing out of range');
       if (n[0] < 55 && n[1] - n[0] < 3) probs.push('muddy low interval');
     }
     for (let i = 0; i < all.length - 1; i++) {
       const a = all[i], b = all[i + 1];
+      if (mood === 'bright' && a.id === 'iv' && !(b.off === 0 && !MINOR_T.has(b.type)) && !(b.off === 5 && !MINOR_T.has(b.type))) probs.push(`borrowed iv does not resolve to I or IV (${b.label})`);
       const m = moveProblem(mood, a, b); if (m) probs.push(`${a.part}->${b.part}: ${m}`);
       const lp = maxLeap(a.notes, b.notes); if (lp > 5) probs.push(`voice leaps ${lp} semitones`);
     }
@@ -671,6 +812,8 @@
 
   // The engine's entry point: a generated song, checked, with the old progressions as the last resort.
   function songFor(o) {
+    // Choose once, so retries and the fallback keep the same scale.
+    if (o.mood === 'dark') o = Object.assign({}, o, { scale: chooseScale(o) });
     for (let k = 0; k < 12; k++) {
       let s = null;
       try { s = song(o); } catch (e) { s = null; }
@@ -679,7 +822,7 @@
     return seedSong(o);
   }
 
-  const api = { VOICING, DOM, SEEDS, MAJOR, MINOR, NEXT, STYLE, song, songFor, seedSong, validate, candidates };
+  const api = { VOICING, DOM, MINOR_T, ROOTED, MINOR_SCALES, SEEDS, MAJOR, MINOR, NEXT, STYLE, song, songFor, seedSong, validate, candidates };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.STHarmony = api;
 })(typeof window !== 'undefined' ? window : globalThis);
