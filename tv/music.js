@@ -1250,8 +1250,8 @@
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
       const g = c.createGain(), bg = c.createGain(); bg.gain.value = 0.3;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.11, t + 0.25);
-      g.gain.setValueAtTime(0.11, t + Math.max(0.25, dur - 0.3));
+      g.gain.linearRampToValueAtTime(0.065, t + 0.25);
+      g.gain.setValueAtTime(0.065, t + Math.max(0.25, dur - 0.3));
       g.gain.linearRampToValueAtTime(0.0001, t + dur);
       a.connect(lp); b.connect(bg); bg.connect(lp); lp.connect(g); g.connect(this.bassBus);
       [a, b].forEach((o) => { o.start(t); o.stop(t + dur + 0.1); });
