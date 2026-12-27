@@ -11,7 +11,7 @@
  * city's NWS sky reports rain, sleep/ambient only from 8 pm to 6 am local time there. The style sets the tempo range,
  * swing, keys, bass line, drum kit and lead sound; the data still sets where in that
  * range the tempo sits (the song city's weather, plus a small solar-wind nudge), the key, the
- * mood (the city's sky, daylight and warmth) and the tone. Space weather adds two quiet layers:
+ * mood (one of four, sunrise, day, dusk or night, from the time of day in that city: tv/moods.js) and the tone. Space weather adds two quiet layers:
  * a high shimmer that brightens with the solar wind, and an aurora pad only when Kp is 5 or more.
  *
  * Structure: tracks of 2 to 4 minutes (intro, A, [A], B, A, outro). Each track
@@ -38,6 +38,29 @@
   // harmony. The 19 hand-written progressions from PR 4 live there too, as the fallback (STHarmony.SEEDS).
   const H = window.STHarmony;
   const VOICING = H.VOICING;
+  const mod12 = (x) => ((x % 12) + 12) % 12;
+  // A non-chord tone a semitone or a tritone from any note of the chord.
+  function clashes(m, ch) {
+    if (!ch) return false;
+    const pc = mod12(m);
+    if (ch.pcs.includes(pc)) return false;
+    return ch.pcs.some((c) => { const d = mod12(c - pc); return d === 1 || d === 11 || d === 6; });
+  }
+  // Root, third and fifth (fourth for a suspended chord): the notes a phrase can rest on.
+  function stableTones(ch) {
+    const iv = VOICING[ch.type].map(mod12);
+    const third = iv.includes(3) ? 3 : iv.includes(4) ? 4 : 5;
+    const fifth = ch.type === 'm7b5' ? 6 : 7;
+    return [0, third, fifth].map((v) => mod12(ch.rootPc + v));
+  }
+  function nearest(m, pcs, lo = 60, hi = 90) {
+    let best = m, bd = Infinity;
+    for (let n = lo; n <= hi; n++) if (pcs.includes(mod12(n))) {
+      const d = Math.abs(n - m);
+      if (d < bd) { best = n; bd = d; }
+    }
+    return best;
+  }
   // How fast held sounds let go when the chord changes. The pads used
   // to fade over 2.6 s while the next chord faded in over 2.4 s, so the old chord sounded over the new one for
   // a second or more, a semitone off whenever the chords moved chromatically. Now they cross in under a second.
@@ -374,7 +397,8 @@
 
       // Tape-ish echo for the lead.
       this.delay = c.createDelay(2);
-      const fb = c.createGain(); fb.gain.value = 0.36;
+      this.delay.delayTime.value = 0.5625;
+      const fb = this.delayFb = c.createGain(); fb.gain.value = 0.25;
       const dTone = c.createBiquadFilter(); dTone.type = 'lowpass'; dTone.frequency.value = 2000;
       const dOut = c.createGain(); dOut.gain.value = 0.45;
       this.delay.connect(dTone); dTone.connect(fb); fb.connect(this.delay);
@@ -391,7 +415,7 @@
       this.epBus.connect(trem); trem.connect(this.bus); send(trem, this.verbIn, 0.32);
 
       this.padBus = c.createGain(); this.padBus.connect(this.bus); send(this.padBus, this.verbIn, 0.7);
-      this.melBus = c.createGain(); this.melBus.connect(this.bus); send(this.melBus, this.verbIn, 0.45); send(this.melBus, this.delay, 0.32);
+      this.melBus = c.createGain(); this.melBus.connect(this.bus); send(this.melBus, this.verbIn, 0.45); // Each lead note sends its own echo (see echoSend), so clashing echoes can be reduced.
       // The bass sits under the music, not in front of it: a gentle
       // high shelf and a low-pass on its bus keep the new upright and synth sounds out of the keys' and melody's range.
       this.bassBus = c.createGain(); this.bassBus.gain.value = 0.85; // busier lines than before, so a touch lower
@@ -552,7 +576,8 @@
       // borrowed chords, clear: lydian), its wind the harmonic rhythm, the style the vocabulary. Never the
       // same pair of loops as the last song.
       const F = p.feel || {};
-      const harm = H.songFor({ mood: p.mood, style: p.style, meter: M.id, key: p.key, plan, r, sky: p.rain ? 0 : F.sky, breeze: F.breeze, rain: !!p.rain,
+      // p.harmSky (optional): a mood's own lean on the chord colour, in place of the sky (sunrise: bright lydian).
+      const harm = H.songFor({ mood: p.mood, style: p.style, meter: M.id, key: p.key, plan, r, sky: p.harmSky != null ? p.harmSky : p.rain ? 0 : F.sky, breeze: F.breeze, rain: !!p.rain,
         avoid: p.avoid || (this.sec && this.sec.harm ? this.sec.harm.sigs : []) });
       let start = 0;
       const parts = plan.map(([name, bars], i) => {
@@ -565,7 +590,7 @@
       parts.forEach((pt, i) => { pt.after = parts[i + 1] ? parts[i + 1].chords[0] : pt.chords[pt.chords.length - 1]; });
       const timbre = r() < 0.55 ? st.lead[0] : st.lead[1];
       this.sec = {
-        index: this.section, harm, parts, totalBars: start, bpm: p.bpm, key: p.key, keyName: p.keyName, mood: p.mood,
+        index: this.section, harm, parts, totalBars: start, bpm: p.bpm, key: p.key, keyName: p.keyName, mood: p.mood, tod: p.tod,
         drums: p.drums, drumReason: p.drumReason,
         // The page can name the song from its data (p.title); the word pair is the fallback. Both words
         // are still drawn so the chords that follow come out of the same random sequence.
@@ -613,6 +638,13 @@
         + (sec.swing > 0 ? ` · swing ${Math.round(sec.swing * 100)}%` : '')
         + (st.bass !== 'drone' ? ` · bass: ${M.id === '4/4' && sec.bassP.A ? `${sec.bassP.A.name} line, ` : ''}${sec.bassP.tone}${sec.bassP.slide > 0.15 ? ', slides' : ''}` : '');
       const t = this.nextTime;
+      // A dotted-eighth echo, following this song's tempo. The gap between songs lets the previous echo fade.
+      this.delaySec = Math.min(2, 0.75 * 60 / p.bpm);
+      this.delay.delayTime.setValueAtTime(this.delaySec, t);
+      this.delayFb.gain.setValueAtTime(p.mood === 'dark' ? 0.22 : 0.26, t);
+      this.verbIn.gain.setTargetAtTime(1, t, 0.1);
+      if (this.mallIn) this.mallIn.gain.setTargetAtTime(1, t, 0.1);
+      this.lastLead = null;
       this.fade.gain.cancelScheduledValues(t);
       this.fade.gain.setValueAtTime(0.0001, t);
       this.fade.gain.linearRampToValueAtTime(1, t + 1.5);
@@ -728,29 +760,76 @@
         if (i === rhythm.length - 1) deg = [0, 2, 3, 5, 7, 8].reduce((a, b) => (Math.abs(b - deg) < Math.abs(a - deg) ? b : a));
         return { s, len, deg };
       });
+      // Occasionally the second bar answers the first with a mirrored contour.
+      if (r() < 0.35) {
+        const first = notes.filter((n) => n.s < 16), second = notes.filter((n) => n.s >= 16);
+        const rising = first.length < 2 || first[first.length - 1].deg >= first[0].deg;
+        const span = second.length;
+        second.forEach((n, i) => {
+          const k = span > 1 ? i / (span - 1) : 1;
+          n.deg = clamp(Math.round(rising ? 6 - 4 * k : 2 + 4 * k), 0, 8);
+        });
+        notes.mirrored = true;
+      }
       return notes;
     }
 
-    hookMidi(deg) {
+    scaleTones() {
+      const sec = this.sec;
+      const sc = sec.mood === 'dark' ? (H.MINOR_SCALES[sec.harm.scale] || H.MINOR_SCALES.aeolian) : [0, 2, 4, 5, 7, 9, 11];
+      return sc.map((v) => mod12(sec.key + v));
+    }
+
+    hookMidi(deg, strong = false) {
       const pent = this.sec.mood === 'dark' ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9];
       let base = 60 + this.sec.key; if (base < 64) base += 12;
       let m = base + 12 * Math.floor(deg / 5) + pent[deg % 5];
-      // Nudge a note that would rub a semitone against the current chord onto the chord tone.
-      const pc = m % 12, pcs = this.chord ? this.chord.pcs : [];
-      if (!pcs.includes(pc)) {
-        const hit = pcs.find((c) => (c - pc + 12) % 12 === 1 || (pc - c + 12) % 12 === 1);
-        if (hit !== undefined) m += ((hit - pc + 18) % 12) - 6;
+      const ch = this.chord;
+      if (!ch) return m;
+      if (strong) return nearest(m, stableTones(ch));
+      // Move a note that rubs a semitone or forms a tritone against the current chord to the nearest fitting note.
+      if (clashes(m, ch)) {
+        const fits = [];
+        for (let n = m - 6; n <= m + 6; n++) if (ch.pcs.includes(mod12(n))) fits.push(n);
+        if (fits.length) m = fits.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
       }
       return m;
     }
 
+    // The chord sounding a number of steps after the current step.
+    chordAhead(steps) {
+      const sec = this.sec, spb = this.meter.spb;
+      const abs = (this.part.start + this.partBar) * spb + (this.curStep || 0) + Math.max(0, steps);
+      const bar = Math.floor(abs / spb);
+      if (bar >= sec.totalBars) return null;
+      const pt = this.partAt(bar);
+      const half = Math.floor((abs - pt.start * spb) / (spb / 2));
+      return pt.chords[pt.tl[Math.min(half, pt.tl.length - 1)]];
+    }
+
     // A melody note that would still be sounding when the chord changes is cut at the change if it would rub
-    // a semitone against the next chord (a common tone, or one that fits, may ring on). len and toNext in steps.
+    // a semitone or form a tritone against the next chord. Long extensions also stop at a change unless they
+    // are stable notes of the next chord. len and toNext in steps.
     fitLen(m, len, toNext, ci) {
       if (len <= toNext) return len;
       const pt = this.part, nx = pt.chords[ci + 1] || pt.after;
-      const pc = m % 12, rub = nx.pcs.some((c) => (c - pc + 12) % 12 === 1 || (pc - c + 12) % 12 === 1) && !nx.pcs.includes(pc);
-      return rub ? Math.max(1, toNext - 0.5) : len;
+      const rub = clashes(m, nx);
+      const tension = len >= 4 && !stableTones(nx).includes(mod12(m));
+      return rub || tension ? Math.max(0.5, toNext - 0.5) : len;
+    }
+
+    // Resolve a tension from the previous melody note by moving to a nearby stable note.
+    resolveNote(prev, ch, lo = 64, hi = 88) {
+      const stable = stableTones(ch);
+      let best = nearest(prev, stable, lo, hi), bd = Infinity;
+      for (let n = lo; n <= hi; n++) {
+        if (!stable.includes(mod12(n))) continue;
+        const d = Math.abs(n - prev);
+        // Prefer a step down or up by one or two semitones.
+        const cost = d === 0 ? 1.5 : d + (d > 2 ? 3 : 0);
+        if (cost < bd) { best = n; bd = cost; }
+      }
+      return best;
     }
 
     playStep(s, t) {
@@ -771,12 +850,27 @@
       const swing = s % 4 === 2 ? d16 * sec.swing : 0;
       const tt = t + swing;
       const bar = pbars * this.barSec; // one chord's length in seconds
+      this.curStep = s;
 
       if (onset) {
         // Voiced ahead of time by tv/harmony.js: each chord as close as it can sit to the one before.
         const notes = ch.notes;
         this.chord = { rootPc, type, notes, pcs: ch.pcs };
+        const nx = pt.chords[ci + 1] || pt.after;
+        const cadence = nx !== ch && nx.off === 0 && (H.DOM.has(type) || ci === pt.chords.length - 1 || name === 'outro');
+        this.cadence = cadence;
         this.pad(t, notes, bar, p.padHz * (isB ? 1.25 : 1) * (st.padLift || 1), st.drums === 'none' ? 1.6 : 1);
+        // Send less into the reverb just before a cadence, so the arriving home chord is clear.
+        if (cadence) {
+          const at = t + Math.max(0, bar - Math.min(this.barSec, bar * 0.5));
+          this.verbIn.gain.setTargetAtTime(0.65, at, 0.15);
+        } else {
+          this.verbIn.gain.setTargetAtTime(1, t + 0.1, 0.4);
+        }
+        if (this.mallIn) {
+          if (cadence) this.mallIn.gain.setTargetAtTime(0.7, t + Math.max(0, bar - Math.min(this.barSec, bar * 0.5)), 0.15);
+          else this.mallIn.gain.setTargetAtTime(1, t + 0.1, 0.4);
+        }
         this.emitAt(t, 'chord', { rootPc, type });
         // Space weather in a supporting role: a high shimmer that brightens with the solar wind,
         // and, only during a geomagnetic storm (Kp 5+), an aurora pad that swells in over the song.
@@ -831,7 +925,11 @@
         }
       }
 
-      // Bass: enters in the third bar of the intro, drops out in the outro tail.
+      // Bass: enters in the third bar of the intro. A soft root continues under the final tonic and fades out.
+      if (outroTail && pb === 4 && s === 0) {
+        let bn = 36 + rootPc; if (bn > 45) bn -= 12;
+        this.finalBass(t, bn, (pt.bars - 4) * this.barSec);
+      }
       if (!(name === 'intro' && pb < 2) && !outroTail) {
         let bn = 36 + rootPc; if (bn > 45) bn -= 12;
         const busy = sec.drums && name !== 'intro';
@@ -841,14 +939,18 @@
         // The approach into the next chord's root: a half step from below or above, a whole step, or its fifth,
         // whichever first sits clear of the chord still playing (no semitone rub against it).
         const cur = this.chord ? this.chord.pcs : [];
-        const fits = (m) => { const pc = m % 12; return cur.includes(pc) || !cur.some((c) => (c - pc + 12) % 12 === 1 || (pc - c + 12) % 12 === 1); };
+        const scale = sec.mood === 'dark' ? this.scaleTones() : null;
+        const inScale = (m) => !scale || scale.includes(mod12(m));
+        const fits = (m) => { const pc = m % 12; return inScale(m) && (cur.includes(pc) || !cur.some((c) => (c - pc + 12) % 12 === 1 || (pc - c + 12) % 12 === 1)); };
         const approach = [nb > bn ? nb - 1 : nb + 1, nb > bn ? nb + 1 : nb - 1, nb - 2, nb + 2, nb + 7 > 50 ? nb - 5 : nb + 7].find(fits) || bn;
         // The chord's own third and fifth: a sus chord has a fourth, a half-diminished chord a flat fifth, and a
         // 7b9 chord's voicing carries a flat 13 that a plain fifth would rub against (the bass plays the octave).
-        const iv = VOICING[type];
-        const third = type === 'sus13' || type === 'sus9' ? 5 : iv[0] === 3 || type === 'm11q' ? 3 : 4;
+        const iv = VOICING[type].map(mod12);
+        const third = iv.includes(3) ? 3 : iv.includes(4) ? 4 : 5;
         const fifth = type === 'm7b5' ? 6 : type === '7b9' ? 12 : 7;
-        const sev = type === 'maj9' || type === 'maj7#11' ? 11 : type === '69' || type === 'm6' || type === 'add9' || type === 'madd9' ? 9 : 10;
+        let sev = type === 'maj9' || type === 'maj7#11' ? 11 : type === '69' || type === 'm6' || type === 'add9' || type === 'madd9' ? 9 : 10;
+        if (type === 'm' || type === 'm9r') sev = 12; // chords without a seventh: the bass uses the octave
+        if (!inScale(rootPc + sev)) sev = 12;
         const bp = sec.bassP;
         // A written line (4/4): this part's line, a fill at a phrase end or under a drum dropout.
         let line = bp && bp[name] && !bp[name].walk ? bp[name].l : null;
@@ -880,7 +982,7 @@
         } else if (M.id !== '4/4') {
           // 3/4 and 12/8 roots: long on one (and wherever a chord arrives), an answer halfway through the bar now and then.
           const half = spb / 2;
-          if (s === 0 || onset) this.bass(bt(t), bn, rootLen(busy ? half - 2 : spb - 1), 0.9, false, onset && bp && r() < bp.slide ? -1 : 0);
+          if (s === 0 || onset) this.bass(bt(t), bn, rootLen(busy ? half - 2 : spb - 1), 0.9, false, onset && bp && r() < bp.slide && sec.mood !== 'dark' ? -1 : 0);
           else if (s === half && busy && !isB && r() < 0.6) this.bass(bt(tt), r() < 0.6 ? bn + fifth : bn + 12, (half - 2) * d16, 0.55);
           if (M.id === '12/8' && s === 18 && toNext > 5 && busy && isB && r() < 0.4) this.bass(bt(t), bn + fifth, 5 * d16, 0.5);
         } else {
@@ -903,11 +1005,32 @@
         : name === 'outro' && pb < 2 ? 0 : -1;
       if (hookAt >= 0) {
         const pos = (pb - hookAt) * spb + s;
-        for (const h of sec.hookM) {
+        for (let hi = 0; hi < sec.hookM.length; hi++) {
+          const h = sec.hookM[hi];
           if (h.s !== pos) continue;
-          const m = this.hookMidi(h.deg);
-          this.lead(tt, m, this.fitLen(m, h.len, toNext, ci) * d16, name === 'outro' ? 0.6 : 0.85, sec.timbreA);
+          // Some repeated hooks answer the original with an inverted contour.
+          let deg = h.deg;
+          const answer = sec.hookM.mirrored || sec.hook.mirrored;
+          if (answer && (name === 'A2' || (name === 'A' && hookAt === 8))) deg = clamp(2 * sec.hookM[0].deg - h.deg, 0, 8);
+          const lastHook = hi === sec.hookM.length - 1;
+          const strong = lastHook || (s % M.beat === 0 && h.len >= M.beat);
+          let m = this.hookMidi(deg, strong);
+          const prev = this.lastLead;
+          if (prev && prev.tension && Math.abs(m - prev.m) > 2 && lastHook) m = this.resolveNote(prev.m, ch);
+          this.playLead(tt, m, this.fitLen(m, h.len, toNext, ci) * d16, name === 'outro' ? 0.6 : 0.85, sec.timbreA);
           this.emitAt(tt, 'note', { midi: m, hook: true });
+        }
+        return;
+      }
+
+      // The closing phrase: two soft notes over the final tonic, ending on its root.
+      if (outroTail) {
+        if (pb === 4 && (s === 0 || s === M.beat * 2)) {
+          const stable = stableTones(ch);
+          const ref = this.lastLead ? this.lastLead.m : 72;
+          const m = s === 0 ? nearest(ref, [stable[1], stable[2]], 64, 84) : nearest(ref, [stable[0]], 64, 84);
+          this.playLead(t, m, (s === 0 ? M.beat * 2 - 0.5 : M.spb) * d16, 0.55, sec.timbreA);
+          this.emitAt(t, 'note', { midi: m });
         }
         return;
       }
@@ -919,18 +1042,49 @@
       if (s % 2 === 0) {
         if (s === 0 && this.mel.rest > 0) this.mel.rest--;
         if (this.mel.rest === 0) {
-          if (this.mel.left === 0 && s === 0 && r() < 0.6) this.mel.left = 3 + Math.floor(r() * 5);
-          if (this.mel.left > 0 && r() < 0.3 + p.density * 0.55) {
-            const cand = [];
-            for (let m = 67; m <= 86; m++) if (this.chord.pcs.includes(m % 12)) cand.push(m);
-            const moves = [-2, -1, -1, 0, 1, 1, 2];
-            this.mel.idx = clamp(this.mel.idx + moves[Math.floor(r() * moves.length)], 0, cand.length - 1);
-            const last = this.mel.left === 1;
+          if (this.mel.left === 0 && s === 0 && r() < 0.6) {
+            this.mel.left = 3 + Math.floor(r() * 5);
+            this.mel.count = 0;
+            this.mel.mirror = r() < 0.3;
+            this.mel.dir = r() < 0.7 ? 1 : -1;
+          }
+          const endOfPart = pb === pt.bars - 1 && s >= spb - 4;
+          if (this.mel.left > 0 && (r() < 0.3 + p.density * 0.55 || endOfPart)) {
+            const last = this.mel.left === 1 || endOfPart;
             const len = last ? 8 + Math.floor(r() * 6) : 2 + Math.floor(r() * 3);
-            const note = cand[this.mel.idx];
-            this.lead(tt, note, this.fitLen(note, len, toNext, ci) * d16, 0.6 + r() * 0.3, isB ? sec.timbreB : sec.timbreA);
+            const ch = this.chord;
+            const prev = this.lastLead ? this.lastLead.m : 76;
+            const stable = stableTones(ch);
+            const strong = last || (s % M.beat === 0 && len >= M.beat);
+            let cand = [];
+            const scale = this.scaleTones();
+            for (let m = 67; m <= 86; m++) {
+              const pc = mod12(m);
+              if (strong) { if (stable.includes(pc)) cand.push(m); }
+              else if (ch.pcs.includes(pc)) cand.push(m);
+              else if (len <= 2 && scale.includes(pc) && !clashes(m, ch)) cand.push(m);
+            }
+            if (!cand.length) cand = [nearest(prev, stable, 67, 86)];
+            let dir = r() < 0.5 ? -1 : 1;
+            if (this.mel.mirror) {
+              // The first half moves one way; the second half turns back.
+              const total = (this.mel.count || 0) + this.mel.left;
+              dir = (this.mel.count || 0) < Math.ceil(total / 2) ? this.mel.dir : -this.mel.dir;
+            }
+            const distance = [1, 2, 2, 3, 3, 4, 5][Math.floor(r() * 7)];
+            let target = prev + dir * distance;
+            if (target > 84 || target < 69) target = prev - dir * distance;
+            let note = cand.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a));
+            if (this.lastLead && this.lastLead.tension) note = this.resolveNote(prev, ch, 67, 86);
+            // Avoid a melodic tritone between successive notes.
+            if (Math.abs(note - prev) % 12 === 6) {
+              const alt = cand.filter((m) => Math.abs(m - prev) % 12 !== 6);
+              if (alt.length) note = alt.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a));
+            }
+            this.playLead(tt, note, this.fitLen(note, len, toNext, ci) * d16, 0.6 + r() * 0.3, isB ? sec.timbreB : sec.timbreA);
             this.emitAt(tt, 'note', { midi: note });
-            this.mel.left--;
+            this.mel.count = (this.mel.count || 0) + 1;
+            this.mel.left = last ? 0 : this.mel.left - 1;
             if (this.mel.left === 0) this.mel.rest = 1 + Math.floor(r() * 3);
           }
         }
@@ -999,18 +1153,23 @@
 
     pad(t, notes, dur, cut, lift = 1) {
       const c = this.ctx;
+      const minor = this.chord && H.MINOR_T.has(this.chord.type);
+      // Minor chords beat less with narrower detuning; the pad sits a little lower under the keys.
+      const cents = minor ? 4 : 8;
+      if (minor) lift *= 0.85;
+      const release = this.cadence ? REL.pad * 0.6 : REL.pad;
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6;
       lp.frequency.setValueAtTime(cut * 0.7, t); lp.frequency.linearRampToValueAtTime(cut * 1.25, t + dur);
       const g = c.createGain();
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + Math.min(REL.padIn, dur * 0.4));
-      g.gain.setValueAtTime(1, t + dur - REL.padLead); g.gain.linearRampToValueAtTime(0.0001, t + dur + REL.pad);
+      g.gain.setValueAtTime(1, t + dur - REL.padLead); g.gain.linearRampToValueAtTime(0.0001, t + dur + release);
       lp.connect(g); g.connect(this.padBus);
       const oscs = [], gs = [];
       notes.forEach((m) => {
-        [-8, 8].forEach((cents) => {
+        [-cents, cents].forEach((cents) => {
           const o = this.osc('sawtooth', mtof(m), t); o.detune.setValueAtTime(cents, t);
           const og = c.createGain(); og.gain.value = 0.011 * lift;
-          o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + REL.pad + 0.1);
+          o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + release + 0.1);
           oscs.push(o); gs.push(og);
         });
       });
@@ -1058,6 +1217,7 @@
     // a quick filter sweep and a shorter body) or synth (a warm saw through a resonant filter that closes).
     // ghost: a soft, muted, very short note. slide: start this many semitones below and glide up (about 70 ms).
     bass(t, m, dur, v, ghost = false, slide = 0) {
+      if (this.sec && this.sec.mood === 'dark') slide = 0;
       const c = this.ctx, f = mtof(m), bp = (this.sec && this.sec.bassP) || { tone: 'sub', bright: 1 };
       const tone = bp.tone, br = bp.bright;
       const a = this.osc(tone === 'synth' ? 'square' : 'triangle', f, t), b = this.osc('sine', f, t);
@@ -1081,6 +1241,45 @@
       a.connect(lp); b.connect(lp); lp.connect(g); g.connect(this.bassBus);
       [a, b].forEach((o) => { o.start(t); o.stop(t + dur + 0.6); });
       a.onended = () => this.done([a, b], [lp, g]);
+    }
+
+    // A sustained, soft root for the final chord. The track's fade takes it down with everything else.
+    finalBass(t, m, dur) {
+      const c = this.ctx, f = mtof(m);
+      const a = this.osc('sine', f, t), b = this.osc('triangle', f, t);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
+      const g = c.createGain(), bg = c.createGain(); bg.gain.value = 0.3;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.065, t + 0.25);
+      g.gain.setValueAtTime(0.065, t + Math.max(0.25, dur - 0.3));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      a.connect(lp); b.connect(bg); bg.connect(lp); lp.connect(g); g.connect(this.bassBus);
+      [a, b].forEach((o) => { o.start(t); o.stop(t + dur + 0.1); });
+      a.onended = () => this.done([a, b], [lp, g, bg]);
+    }
+
+    // Play a melody note and decide how much of it goes into the echo, looking at the chords under its repeats.
+    playLead(t, m, dur, v, timbre) {
+      let amount = 1;
+      const steps = (this.delaySec || 0.5625) / this.dur16;
+      for (let k = 1; k <= 2; k++) {
+        for (const off of [k * steps, k * steps + Math.min(dur / this.dur16, steps) * 0.5]) {
+          const ch = this.chordAhead(off);
+          if (!ch) { amount = Math.min(amount, 0.3); continue; }
+          if (clashes(m, ch)) amount = Math.min(amount, 0.15);
+          else if (!ch.pcs.includes(mod12(m))) amount = Math.min(amount, 0.5);
+        }
+      }
+      this.echoAmount = amount;
+      try { this.lead(t, m, dur, v, timbre); } finally { this.echoAmount = null; }
+      this.lastLead = { m, tension: !stableTones(this.chord).includes(mod12(m)) };
+    }
+
+    echoSend(node, base) {
+      const amount = this.echoAmount == null ? 1 : this.echoAmount;
+      const e = this.ctx.createGain(); e.gain.value = base * amount;
+      node.connect(e); e.connect(this.delay);
+      return e;
     }
 
     lead(t, m, dur, v, timbre) {
@@ -1116,6 +1315,7 @@
         g.gain.setTargetAtTime(0.0001, t + dur, 0.18);
         oscs = [a, b]; nodes = [bg, vg, vib, g, pan];
       }
+      nodes.push(this.echoSend(pan, 0.32));
       oscs.forEach((o) => { o.start(t); o.stop(t + dur + 3); });
       oscs[0].onended = () => this.done(oscs, nodes);
     }
@@ -1144,9 +1344,28 @@
       const g = c.createGain(); const pan = c.createStereoPanner(); pan.pan.value = arp ? ((m % 5) - 2) * 0.18 : 0;
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime((arp ? 0.018 : 0.026) * v, t + (arp ? 0.004 : 0.08));
       g.gain.setTargetAtTime(0.0001, t + dur, arp ? 0.05 : 0.25);
-      a.connect(lp); b.connect(lp); lp.connect(g); g.connect(pan); pan.connect(this.synthBus);
+      a.connect(lp); b.connect(lp); lp.connect(g); g.connect(pan);
+      let echo = null;
+      if (arp) pan.connect(this.synthBus);
+      else {
+        // The synth lead sends its own echo; the arpeggio keeps the shared send.
+        pan.connect(this.synthDry());
+        echo = this.echoSend(pan, 0.2 * 0.8);
+        pan.connect(this.synthVerb);
+      }
       [a, b].forEach((o) => { o.start(t); o.stop(t + dur + 1.5); });
-      a.onended = () => this.done([a, b], [lp, g, pan]);
+      a.onended = () => this.done([a, b], [lp, g, pan].concat(echo ? [echo] : []));
+    }
+    // Synth lead output: the same dry level and reverb as synthBus, without that bus's shared echo.
+    synthDry() {
+      if (!this._synthDry) {
+        const c = this.ctx;
+        this._synthDry = c.createGain(); this._synthDry.gain.value = 0.8;
+        this._synthDry.connect(this.bus);
+        this.synthVerb = c.createGain(); this.synthVerb.gain.value = 0.8 * 0.35;
+        this.synthVerb.connect(this.verbIn);
+      }
+      return this._synthDry;
     }
     // Vaporwave electric piano: the FM electric piano doubled 12 cents apart, wobbling with the tape LFO,
     // a softer attack and a longer ring, into the chorus and the mall reverb.
@@ -1159,7 +1378,9 @@
       g.gain.setTargetAtTime(0.0001, t + dur, REL.vep);
       const pan = c.createStereoPanner(); pan.pan.value = (m - 66) / 40;
       g.connect(pan); pan.connect(this.vaporBus);
-      [-12, 12].forEach((cents) => {
+      const minor = (this.sec && this.sec.mood === 'dark') || (this.chord && H.MINOR_T.has(this.chord.type));
+      const spread = minor ? 7 : 12;
+      [-spread, spread].forEach((cents) => {
         const car = this.osc('sine', f, t), mod = this.osc('sine', f, t);
         car.detune.setValueAtTime(cents, t); this.vaporWob.connect(car.detune);
         const mg = c.createGain(); mg.gain.setValueAtTime(f * 0.9 * v, t); mg.gain.setTargetAtTime(f * 0.12, t, 0.4);
@@ -1185,9 +1406,9 @@
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.04 * v, t + 0.09);
       g.gain.setTargetAtTime(0.0001, t + dur, 0.3);
       const pan = c.createStereoPanner(); pan.pan.value = (Math.random() - 0.5) * 0.4;
-      a.connect(lp); bg.connect(lp); lp.connect(g); g.connect(pan); pan.connect(this.vaporBus); pan.connect(this.delay);
+      a.connect(lp); bg.connect(lp); lp.connect(g); g.connect(pan);       pan.connect(this.vaporBus); const echo = this.echoSend(pan, 1);
       [a, b].forEach((o) => { o.start(t); o.stop(t + dur + 2); });
-      a.onended = () => { [a, b].forEach((o) => { try { this.vaporWob.disconnect(o.detune); } catch (e) { /* gone */ } }); this.done([a, b], [bg, lp, g, pan]); };
+      a.onended = () => { [a, b].forEach((o) => { try { this.vaporWob.disconnect(o.detune); } catch (e) { /* gone */ } }); this.done([a, b], [bg, lp, g, pan, echo]); };
     }
     // Gated snare: a burst of filtered noise that rings flat for a moment then cuts off, sent hard into
     // the mall reverb. Kept soft so it reads as a thud in a big room, not a crack.
