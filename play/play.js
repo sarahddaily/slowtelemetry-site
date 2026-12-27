@@ -29,7 +29,7 @@
     { id: 'key', label: 'KEY', types: ['category', 'number', 'boolean', 'date', 'text', 'id'], keyed: true, does: (s, p) => `Its most common value${cols[map.key] && cols[map.key].flagged ? '' : `, “${esc(trim(p.keyFrom, 28))}”,`} picks the key on the circle of fifths: <em>${p.keyName}</em>.` },
     { id: 'tone', label: 'TONE', types: NUMERIC, does: (s, p) => `Where it ends up (${pc(s.end)} of its range) opens or closes the tone: <em>${p.toneHz.toLocaleString()} Hz</em>.` },
     { id: 'melody', label: 'MELODY', types: NUMERIC, does: (s, p) => `How spread out it is (${pc(s.spread)}) sets how busy the melody gets: <em>${pc(p.density)}</em>.` },
-    { id: 'pad', label: 'PADS', types: NUMERIC, does: (s, p) => `Where its middle sits (${pc(s.level)}) swells the pads: <em>filter ${p.padHz} Hz</em>.` },
+    { id: 'pad', label: 'PADS', types: NUMERIC, does: (s, p) => `Where its middle sits (${pc(s.level)}) sets the brightness of the pads, with higher values making them brighter: <em>filter ${p.padHz} Hz</em>.` },
     { id: 'bells', label: 'BELLS', types: NUMERIC, does: (s, p) => `${p.bellCount ? `<em>${p.bellCount} row${p.bellCount === 1 ? '' : 's'}</em> stand out from the rest and ring a bell as the line passes.` : 'No rows stand out enough to ring a bell. That makes for a quieter track.'}` },
   ];
   // The mood and length pickers in step 4. "Follow my data" and "mixed" leave the music as the columns
