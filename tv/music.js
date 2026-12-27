@@ -3,7 +3,7 @@
  * Every sound is synthesised in the browser from oscillators and noise with the
  * Web Audio API. No samples, no stock tracks, no AI-generated audio.
  * Public data steers it through getParams(): tempo, key, mood, drums, tone,
- * melody density, pad swell and "air" (hi-hat ghosts, tape hiss).
+ * melody density, pad brightness and "air" (hi-hat ghosts, tape hiss).
  *
  * Styles: each track is played in one of seven lofi styles (STYLES below): lofi hip hop,
  * jazz, chillhop, synthwave, vaporwave, sleep/ambient and lofi piano (called "rainy day", with a
