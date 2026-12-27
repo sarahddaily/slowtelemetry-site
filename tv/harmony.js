@@ -26,7 +26,8 @@
  * style has its own vocabulary (jazz: ii-Vs and substitutions; synthwave: plain aeolian moves;
  * vaporwave: city-pop secondary dominants; sleep: two or three slow chords, no strong pulls).
  * It runs once per song and costs nothing noticeable. validate() is the same rules written
- * independently, used by tools/sim-harmony.mjs on thousands of songs. Nobody has listened yet.
+ * independently, used by tools/sim-harmony.mjs on thousands of songs.
+ * Passing these simulations checks that the chord rules hold; it is not a listening test.
  */
 (function (root) {
   'use strict';
