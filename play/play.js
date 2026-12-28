@@ -25,18 +25,18 @@
   // The parts of the music a column can play. Each reads one summary of its column.
   const CONTROLS = [
     { id: 'tempo', label: 'TEMPO', types: NUMERIC, does: (s, p) => `How much it jumps row to row (${pc(s.jump)}) sets the tempo: <em>${p.bpm} BPM</em> in ${p.styleName.toLowerCase()}'s ${p.bpmRange[0]}–${p.bpmRange[1]}.` },
-    { id: 'mood', label: 'MOOD', types: NUMERIC, does: (s, p) => pick.mood !== 'data' ? `The mood is set to <em>${MOODS[pick.mood].label.toLowerCase()}</em> in step 4, so this column doesn't change it. Choose “follow my data” there to hand it back.` : `It ${s.trend > 0.1 ? 'rises' : s.trend < -0.1 ? 'falls' : 'holds level'} overall (${s.trend > 0 ? '+' : ''}${Math.round(s.trend * 100)}%), so the track is <em>${p.mood === 'dark' ? 'minor' : 'major'}</em>.${p.mood === 'dark' ? '' : ' A falling line turns it minor.'}` },
+    { id: 'mood', label: 'MOOD', types: NUMERIC, does: (s, p) => pick.mood !== 'data' ? `The mood is set to <em>${MOODS[pick.mood].label.toLowerCase()}</em> in step 4, so this column doesn't change it. Choose “Follow your data” there to let this column set the mood again.` : `It ${s.trend > 0.1 ? 'rises' : s.trend < -0.1 ? 'falls' : 'holds level'} overall (${s.trend > 0 ? '+' : ''}${Math.round(s.trend * 100)}%), so the track is <em>${p.mood === 'dark' ? 'minor' : 'major'}</em>.${p.mood === 'dark' ? '' : ' A falling line turns it minor.'}` },
     { id: 'key', label: 'KEY', types: ['category', 'number', 'boolean', 'date', 'text', 'id'], keyed: true, does: (s, p) => `Its most common value${cols[map.key] && cols[map.key].flagged ? '' : `, “${esc(trim(p.keyFrom, 28))}”,`} picks the key on the circle of fifths: <em>${p.keyName}</em>.` },
     { id: 'tone', label: 'TONE', types: NUMERIC, does: (s, p) => `Where it ends up (${pc(s.end)} of its range) opens or closes the tone: <em>${p.toneHz.toLocaleString()} Hz</em>.` },
     { id: 'melody', label: 'MELODY', types: NUMERIC, does: (s, p) => `How spread out it is (${pc(s.spread)}) sets how busy the melody gets: <em>${pc(p.density)}</em>.` },
     { id: 'pad', label: 'PADS', types: NUMERIC, does: (s, p) => `Where its middle sits (${pc(s.level)}) sets the brightness of the pads, with higher values making them brighter: <em>filter ${p.padHz} Hz</em>.` },
-    { id: 'bells', label: 'BELLS', types: NUMERIC, does: (s, p) => `${p.bellCount ? `<em>${p.bellCount} row${p.bellCount === 1 ? '' : 's'}</em> stand out from the rest and ring a bell as the line passes.` : 'No rows stand out enough to ring a bell. That makes for a quieter track.'}` },
+    { id: 'bells', label: 'BELLS', types: NUMERIC, does: (s, p) => `${p.bellCount ? `<em>${p.bellCount} row${p.bellCount === 1 ? '' : 's'}</em> stand out from the rest and ring a bell as the line passes.` : 'No rows stand out enough to ring a bell. The track plays quietly without them.'}` },
   ];
   // The mood and length pickers in step 4. "Follow my data" and "mixed" leave the music as the columns
   // and the stream's own forms decide. A picked mood sets the colour of the chords (major or minor,
   // how grey or clear they lean, how long they hold) and leans the tone; tempo and key still come from the data.
   const MOODS = {
-    data: { label: 'Follow my data' },
+    data: { label: 'Follow your data' },
     night: { label: 'Late night', mood: 'dark', sky: 0.3, breeze: 0.15, tone: 0.8 },
     rain: { label: 'Rain on glass', mood: 'dark', rain: true, sky: 0, breeze: 0.3, tone: 0.85 },
     warm: { label: 'Warm morning', mood: 'bright', sky: 1, breeze: 0.5, tone: 1.1, swing: 1.15 },
@@ -57,11 +57,11 @@
 
   function loadFile(f) {
     if (!f) return;
-    if (f.size > MAX_BYTES) return status(`That file is ${(f.size / 1048576).toFixed(1)} MB. The limit is 25 MB.`, true);
+    if (f.size > MAX_BYTES) return status(`That file is ${(f.size / 1048576).toFixed(1)} MB. The limit is 25 MB. You can choose a smaller file.`, true);
     status(`Reading ${f.name}…`);
     const r = new FileReader();
     r.onload = () => loadText(String(r.result), f.name);
-    r.onerror = () => status('The file could not be read.', true);
+    r.onerror = () => status('This file couldn\'t be read. You can try another CSV with a header row, or listen to the made-up example.', true);
     r.readAsText(f);
   }
 
@@ -71,8 +71,8 @@
     nextSection = 0; lastShare = null; $('#share').disabled = true; $('#shareUrl').hidden = true; $('#shareNote').textContent = '';
     recs = []; $('#saveNote').textContent = ''; saveButton();
     let t;
-    try { t = D.parseCSV(text); } catch (e) { return status('That doesn\'t look like a CSV file.', true); }
-    if (!t.headers.length || t.rows.length < 2) return status('We need a header and at least two rows of data.', true);
+    try { t = D.parseCSV(text); } catch (e) { return status('That doesn\'t look like a CSV file. You can try another CSV with a header row, or listen to the made-up example.', true); }
+    if (!t.headers.length || t.rows.length < 2) return status('This file needs a header row and at least two rows of data. You can try another CSV, or listen to the made-up example.', true);
     table = t;
     cols = D.detectAll(t);
     fileHash = D.hash(text.length > 2e6 ? text.slice(0, 1e6) + text.slice(-1e6) : text);
@@ -80,13 +80,13 @@
     const nNum = cols.filter((c) => NUMERIC.includes(c.type)).length;
     const delim = { ',': 'commas', ';': 'semicolons', '\t': 'tabs', '|': 'pipes' }[t.delimiter];
     status(`${name}: ${t.rows.length.toLocaleString()} rows${t.truncated ? ` (the first ${D.MAX_ROWS.toLocaleString()})` : ''}, ${t.headers.length} columns split by ${delim}.` +
-      (nNum ? '' : ' No number columns were found, so the music will use its defaults unless you change a type.'), !nNum);
+      (nNum ? '' : ' No number columns were found in your file, so the music will use its defaults unless you change a type.'), !nNum);
     renderCols(); reorder(); renderScore();
     $('#play').disabled = false;
     const pii = cols.filter((c) => c.flagged);
     const note = $('#pii');
     note.hidden = !pii.length;
-    note.textContent = pii.length ? `${pii.length === 1 ? 'One column looks' : pii.length + ' columns look'} like personal information: ${pii.map((c) => c.name).join(', ')}. We hide ${pii.length === 1 ? 'its' : 'their'} values and leave ${pii.length === 1 ? 'it' : 'them'} out of the music. Nothing leaves your browser either way, but you may want to remove ${pii.length === 1 ? 'it' : 'them'} from the file before sharing a screen recording.` : '';
+    note.textContent = pii.length ? `${pii.length === 1 ? 'One column looks' : pii.length + ' columns look'} like personal information: ${pii.map((c) => c.name).join(', ')}. The page hides ${pii.length === 1 ? 'its' : 'their'} values and leaves ${pii.length === 1 ? 'it' : 'them'} out of the music. Nothing leaves your browser either way, but you may want to remove ${pii.length === 1 ? 'it' : 'them'} from the file before sharing a screen recording.` : '';
     ['#step2', '#step3', '#step4'].forEach((s) => { $(s).hidden = false; });
     drawIdle();
     $('#step2').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -181,7 +181,7 @@
     M.STYLE_ORDER.forEach((s) => option(ss, s, M.STYLES[s].name.toLowerCase(), map.style));
     ss.onchange = () => { map.style = ss.value; renderScore(); };
     cell('').appendChild(ss);
-    cell('does', map.style === 'auto' && MOODS[pick.mood].rain ? `With the mood set to rain on glass, every track plays as <em>rainy day</em>: lofi piano with rain behind it.` : map.style === 'auto' ? `Seven lofi styles take turns, one per track, in an order set by your file. ${track ? 'This track' : 'First up'}: <em>${p.styleName.toLowerCase()}</em>.` : `Every track plays as <em>${p.styleName.toLowerCase()}</em>.`);
+    cell('does', map.style === 'auto' && MOODS[pick.mood].rain ? `With the mood set to rain on glass, every track plays as <em>rainy day</em>: lofi piano with rain behind it.` : map.style === 'auto' ? `Seven lofi styles take turns keeping you company, one per track, in an order set by your file. ${track ? 'This track' : 'First up'}: <em>${p.styleName.toLowerCase()}</em>.` : `Every track plays as <em>${p.styleName.toLowerCase()}</em>.`);
 
     // Time order
     cell('ctl', 'TIMELINE');
@@ -204,12 +204,12 @@
       cell('').appendChild(s);
       const c = ctl.keyed ? (map.key != null ? {} : null) : col(map[ctl.id]);
       const st = c && (ctl.keyed ? {} : c.st);
-      cell('does', st ? ctl.does(st, p) : ctl.id === 'key' ? `No column chosen, so the key is <em>${p.keyName}</em>.` : `No usable column, so this part plays its default.`);
+      cell('does', st ? ctl.does(st, p) : ctl.id === 'key' ? `No column chosen, so the key is <em>${p.keyName}</em>.` : `No usable column, so you'll hear this part's default.`);
     });
 
     cell('ctl', 'AIR');
     cell('', '<span class="hd">empty cells</span>');
-    cell('does', `${pc(p.blank)} of cells are blank (leaving out mostly-empty columns). Gaps add tape hiss and hi-hat ghosts: <em>air ${pc(p.air)}</em>.`);
+    cell('does', `${pc(p.blank)} of cells are blank (leaving out mostly-empty columns). Those gaps add tape hiss and hi-hat ghosts for you to hear: <em>air ${pc(p.air)}</em>.`);
   }
 
   // ---------- data -> music ----------
@@ -306,7 +306,7 @@
       const dd = $('#npDl').lastElementChild;
       if (dd) dd.textContent = { intro: 'intro', A: 'A part', A2: 'A part, again', B: 'B part', outro: 'outro' }[pt.name] || pt.name;
     }));
-    engine.on('gap', mine(() => { $('#npMeta').textContent = 'between tracks…'; }));
+    engine.on('gap', mine(() => { $('#npMeta').textContent = shared || !$('#loop').checked ? 'the end of this track…' : 'between tracks… another song is on its way'; }));
     engine.on('note', mine((n) => { notes.push({ t: performance.now(), x: playFrac(), midi: n.midi, hook: !!n.hook }); if (notes.length > 80) notes.shift(); }));
     playing = true;
     engine.start();
@@ -326,12 +326,12 @@
     }
     playing = false; track = null;
     $('#pickNote').textContent = '';
-    if (recs.some((rc) => rc.want && !rc.full)) $('#saveNote').textContent = 'Stopped before the track ended, so nothing was saved.';
+    if (recs.some((rc) => rc.want && !rc.full)) $('#saveNote').textContent = 'You stopped the music before the track ended, so nothing was saved. To save a track, let it play to the end.';
     recs = recs.filter((rc) => rc.full).slice(-1);
     saveButton();
     $('#set').classList.remove('on');
     $('#play').disabled = !table && !shared; $('#stop').disabled = true;
-    if (table) { $('#npMeta').textContent = 'Stopped. Play starts the next track.'; renderScore(); }
+    if (table) { $('#npMeta').textContent = 'The music has stopped. Press play whenever you\'d like to hear the next track.'; renderScore(); }
     notes.length = 0; rings.length = 0;
     drawIdle();
   }
@@ -438,7 +438,7 @@
       bellList().forEach((o) => { const x = PLOT.x + o.x * PLOT.w; g.fillRect(x - 1, PLOT.y - 18, 2, 8); });
     } else {
       g.fillStyle = 'rgba(236,229,214,.55)'; g.font = '34px VT323, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(table || shared ? 'NO NUMBER COLUMN TO DRAW' : 'INSERT DATA', W / 2, PLOT.y + PLOT.h / 2);
+      g.fillText(table || shared ? 'NO NUMBER COLUMN TO DRAW' : 'YOUR DATA GOES HERE', W / 2, PLOT.y + PLOT.h / 2);
       g.textAlign = 'left';
     }
     if (live) {
@@ -451,7 +451,7 @@
   function drawIdle() {
     drawBase(0, false);
     g.fillStyle = 'rgba(156,150,140,.8)'; g.font = '26px VT323, monospace'; g.textBaseline = 'alphabetic';
-    g.fillText(shared ? 'A SHARED SONG · PRESS PLAY' : table ? 'READY · PRESS PLAY' : 'NOW PLAYING YOUR DATA', PLOT.x, H - 60);
+    g.fillText(shared ? 'A SHARED SONG FOR YOU · PRESS PLAY' : table ? 'READY · PRESS PLAY' : 'A LITTLE MUSIC FROM YOUR DATA', PLOT.x, H - 60);
   }
 
   function frame() {
@@ -568,7 +568,7 @@
     const rc = saveTarget(); if (!rc) return;
     if (rc.full) { saveRec(rc); return; }
     rc.want = true;
-    $('#saveNote').textContent = 'The file saves when this track ends. Keep the page open until then.';
+    $('#saveNote').textContent = 'You\'ll find the file in your downloads when this track ends. Keep the page open until then.';
     saveButton();
   };
 
@@ -661,8 +661,9 @@
     ['#step2', '#step3'].forEach((id) => { $(id).hidden = true; });
     $('#step4').hidden = false;
     $('#play').disabled = false;
+    $('#play').textContent = '▶ Play this shared song';
     $('#npTitle').textContent = 'A shared song';
-    $('#npMeta').textContent = 'Press play to hear it. The TV draws the outline of their line as it plays.';
+    $('#npMeta').textContent = 'Press play whenever you\'re ready to listen. The retro TV draws the outline of their line as it plays.';
     $('#npDl').textContent = '';
     drawIdle();
     $('#step4').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -671,6 +672,7 @@
     shared = null;
     if (/^#song=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     $('#sharedNote').hidden = true; $('#picks').hidden = false;
+    $('#play').textContent = '▶ Play your data';
   }
 
   $('#share').onclick = () => {
