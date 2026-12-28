@@ -661,6 +661,7 @@
     ['#step2', '#step3'].forEach((id) => { $(id).hidden = true; });
     $('#step4').hidden = false;
     $('#play').disabled = false;
+    $('#play').textContent = '▶ Play this shared song';
     $('#npTitle').textContent = 'A shared song';
     $('#npMeta').textContent = 'Press play whenever you\'re ready to listen. The retro TV draws the outline of their line as it plays.';
     $('#npDl').textContent = '';
@@ -671,6 +672,7 @@
     shared = null;
     if (/^#song=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     $('#sharedNote').hidden = true; $('#picks').hidden = false;
+    $('#play').textContent = '▶ Play your data';
   }
 
   $('#share').onclick = () => {
