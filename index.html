@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play your data · Slow Telemetry</title>
 <meta name="claude:search" content="A landing page where you drop in a CSV file and hear it played as lofi. It detects each column's type (numbers, dates, categories, yes/no), lets you choose which column steers tempo, mood, key, tone, melody, pads and bells, then composes a track live in the browser while a small retro CRT TV draws the data as a line. Data sonification; nothing is uploaded.">
-<meta name="description" content="Drop in a CSV and hear it as lofi. Slow Telemetry reads your columns, works out what kind of data each one holds, and composes a track from it live in your browser. Your file never leaves your computer.">
+<meta name="description" content="Some moments of your day are worth hearing as music. Drop in a CSV, and Slow Telemetry will read your columns, work out what kind of data each one holds, and compose a lofi track from it live in your browser. Your file never leaves your computer.">
 <link rel="icon" type="image/png" href="brand/logo/logo-64.png">
 <!-- The page may load only its own files and may not send anything anywhere (connect-src 'none', no forms).
      Your CSV is read by FileReader inside this tab. -->
@@ -139,8 +139,8 @@ footer p{margin:0 0 6px}
   <div class="hero">
     <div>
       <h1>YOUR DATA,<br>PLAYED AS LOFI</h1>
-      <p class="lede">Drop in a spreadsheet saved as CSV. The page works out what each column holds, then composes a lofi track from it, live, while you listen.</p>
-      <p class="small">It uses the same music engine as the Slow Telemetry stream, where a retro TV turns live public data into lofi around the clock. Here, your data chooses major or minor; on the stream, the song city's local time sets one of four moods. Every note is synthesised by code in your browser. No samples, no stock tracks, no AI audio.</p>
+      <p class="lede">Some moments of your day are worth hearing as music. Drop in a spreadsheet saved as CSV, and this page will compose a lofi track from it, live, while you listen.</p>
+      <p class="small">This page works out what each column holds and uses the same music engine as the Slow Telemetry stream, where a retro TV turns live public data into lofi around the clock. Here, your data chooses major or minor; on the stream, the song city's local time sets one of four moods. Every note is synthesised by code in your browser. No samples, no stock tracks, no AI audio.</p>
       <div class="privacy">● Your file stays on this computer. Nothing is uploaded or stored.</div>
     </div>
     <div class="set" id="set">
@@ -151,7 +151,7 @@ footer p{margin:0 0 6px}
 
   <section class="step" id="step1">
     <h2><span class="n">1</span> Load a CSV</h2>
-    <p class="hint">Any table with a header row works: sales by day, step counts, a sensor log, survey answers. Up to 100,000 rows and 25 MB.</p>
+    <p class="hint">Maybe you have a record of your daily steps, or the sales at a little café. You can use any table with a header row, including sensor logs and survey answers, with up to 100,000 rows and 25 MB.</p>
     <p class="pii nopii"><b>Please don't use personal information.</b> Before you load a file, remove any columns with names, email addresses, phone numbers, home addresses, ID numbers, or health or financial details about people. The music only needs numbers, dates and categories. Your file never leaves your browser, but data about people doesn't belong here.</p>
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values">
@@ -165,7 +165,7 @@ footer p{margin:0 0 6px}
 
   <section class="step" id="step2" hidden>
     <h2><span class="n">2</span> Check the column types</h2>
-    <p class="hint">Here's what each column looks like to the page. If one is wrong, change it. Numbers and dates drive the music; categories can pick the key.</p>
+    <p class="hint">Take your time looking over what the page found in each column. If a type is wrong, you can change it. Numbers and dates drive the music; categories can pick the key.</p>
     <p class="pii" id="pii" role="status" hidden></p>
     <div class="tscroll"><table>
       <thead><tr><th>Column</th><th>Type</th><th>Examples</th><th>Why</th></tr></thead>
@@ -175,7 +175,7 @@ footer p{margin:0 0 6px}
 
   <section class="step" id="step3" hidden>
     <h2><span class="n">3</span> Choose what plays what</h2>
-    <p class="hint">We've made a first pass. Each musical part listens to one column. Changes take effect from the next track, so a song never shifts halfway through.</p>
+    <p class="hint">Each musical part already listens to one of your columns, and you can choose a different one. Changes take effect from the next track, so a song never shifts halfway through.</p>
     <div class="score" id="score"></div>
   </section>
 
@@ -185,7 +185,7 @@ footer p{margin:0 0 6px}
       <div class="np" id="np">
         <div>NOW PLAYING</div>
         <div class="title" id="npTitle">Ready when you are</div>
-        <div class="meta" id="npMeta">Press play. The TV above draws your data as it plays.</div>
+        <div class="meta" id="npMeta">Press play whenever you like. The retro TV above draws your data as it plays.</div>
         <dl id="npDl"></dl>
       </div>
       <div>
@@ -196,7 +196,7 @@ footer p{margin:0 0 6px}
           <span class="status" id="pickNote" aria-live="polite"></span>
         </div>
         <div class="row-actions" style="margin-top:0">
-          <button type="button" class="primary" id="play">▶ Play my data</button>
+          <button type="button" class="primary" id="play">▶ Play your data</button>
           <button type="button" id="stop" disabled>■ Stop</button>
           <button type="button" id="share" disabled>Copy a link to this track</button>
           <button type="button" id="save" disabled>⬇ Save this track as WAV</button>
@@ -208,13 +208,13 @@ footer p{margin:0 0 6px}
           <label class="vol" for="vol">VOLUME <input type="range" id="vol" min="0" max="100" value="80"></label>
           <label class="vol"><input type="checkbox" id="loop" checked> keep playing new tracks</label>
         </div>
-        <p class="hint" style="margin-top:16px">Each track sweeps through your rows from first to last. Rows that stand out ring a soft bell as the line passes them. Mood and length apply from the next track, and slow styles run a little longer. Saving makes a WAV file of the whole track, about 30 MB for 3 minutes, once it has played to the end. The same file with the same settings always plays the same first song.</p>
+        <p class="hint" style="margin-top:16px">Let the music keep you company while each track sweeps through your rows from first to last. You'll hear a soft bell for rows that stand out as the line passes them. Mood and length apply from the next track, and slow styles run a little longer. Saving makes a WAV file of the whole track, about 30 MB for 3 minutes, once it has played to the end. The same file with the same settings always plays the same first song.</p>
       </div>
     </div>
   </section>
 
   <footer>
-    <p>Slow Telemetry · lofi composed live by code, steered by data. <a href="https://www.youtube.com/@slowtelemetry" rel="noopener">@slowtelemetry</a> on YouTube and X.</p>
+    <p>Slow Telemetry · lofi composed live by code, steered by data. Take a little of this song with you. <a href="https://www.youtube.com/@slowtelemetry" rel="noopener">@slowtelemetry</a> on YouTube and X.</p>
     <p>Your CSV is read by JavaScript in this tab and is gone when you close it. The page has no server, no cookies, no storage and no analytics, and its security policy blocks it from sending data anywhere. Columns that look like personal information (emails, phone numbers, names, addresses and the like) are hidden and left out of the music. A link to a track holds its settings and a rough outline of your line, never your file. <a href="privacy.html">Privacy policy</a></p>
   </footer>
 </div>
